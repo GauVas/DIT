@@ -1,0 +1,1970 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>DIT Value Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+        mono: ['"DM Mono"', 'ui-monospace', 'monospace'],
+      },
+      colors: {
+        bg0: '#08090C',
+        bg1: '#0E0F14',
+        bg2: '#13151D',
+        bg3: '#1C1F2B',
+        acc: '#F9EE2F',
+        silver: '#8A8FA8',
+        ok: '#22C55E',
+        warn: '#F59E0B',
+        bad: '#EF4444',
+        info: '#3B7DD8',
+        purp: '#A78BFA',
+        teal: '#14B8A6',
+      },
+      borderColor: {
+        soft: 'rgba(255,255,255,0.07)',
+        softer: 'rgba(255,255,255,0.04)',
+      },
+    }
+  },
+  corePlugins: { preflight: true }
+};
+</script>
+<style>
+  html,body,#root { background:#08090C; color:#E7E9EF; min-height:100vh; }
+  body {
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    background-image:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.035 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+  }
+  .mono { font-family: "DM Mono", ui-monospace, monospace; }
+  .acc-border-b { border-bottom: 2px solid #F9EE2F; }
+  .hair { border-color: rgba(255,255,255,0.07); }
+  .hair-b { border-bottom: 1px solid rgba(255,255,255,0.07); }
+  .hair-t { border-top: 1px solid rgba(255,255,255,0.07); }
+  .hair-r { border-right: 1px solid rgba(255,255,255,0.07); }
+  .hair-l { border-left: 1px solid rgba(255,255,255,0.07); }
+  .ring-soft { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); }
+  .pulse-dot::before {
+    content: ''; position:absolute; inset:-4px; border-radius:999px;
+    background: currentColor; opacity:0.4; animation: p 1.6s ease-out infinite;
+  }
+  @keyframes p { 0% {transform:scale(.6); opacity:.5} 100% {transform:scale(1.8); opacity:0} }
+  .scroll-thin::-webkit-scrollbar { width:6px; height:6px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); }
+  .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+  /* recharts overrides */
+  .recharts-default-tooltip { background:#0E0F14 !important; border:1px solid rgba(255,255,255,0.12) !important; border-radius:2px !important; }
+  .recharts-tooltip-label { color:#F9EE2F !important; font-family:"DM Mono",monospace !important; font-size:11px !important; }
+  .recharts-tooltip-item { color:#E7E9EF !important; font-family:"DM Mono",monospace !important; font-size:11px !important; }
+  .recharts-polar-grid-angle line, .recharts-polar-grid-concentric-polygon { stroke: rgba(255,255,255,0.07) !important; }
+  .recharts-cartesian-axis-tick-value { fill:#8A8FA8 !important; font-family:"DM Mono",monospace !important; font-size:10px !important; }
+  .recharts-polar-angle-axis-tick-value { fill:#8A8FA8 !important; font-family:"DM Mono",monospace !important; font-size:10px !important; }
+  ::selection { background:#F9EE2F; color:#08090C; }
+</style>
+</head>
+<body class="bg-bg0 text-[#E7E9EF]">
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+<script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+<script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script>
+  // Expose lucide icon renderer as simple React components
+  // We'll use simple inline SVG helpers rather than lucide-react, to avoid extra CDN dep.
+</script>
+
+
+<script type="text/babel">
+// All dashboard data — exposed on window at the bottom.
+
+const VERTICALS = [
+  {
+    id: 'mfg', name: 'Manufacturing', owner: 'K. Karuppiah', theme: 'Operational Resilience', status: 'ok',
+    highlights: [
+      'Report & MIS Automation pilot Vidarbha — 75% of 165 reports by Mar\'26',
+      '~90 hrs/day (~10 FTEs) optimised',
+      'Prakriti Unit Head Dashboards live, WHRS integration done',
+      'Spares Inventory 20% reduction S&S costs all clusters',
+    ],
+    forward: [
+      'Video Analytics expansion — 8 critical areas across 4 plants',
+      'Standardise reports all 5 clusters',
+      'CLIP Phase 2 — OT hrs -10%, productivity +10%',
+      'Prakriti expand all KM/OSIPI plants May\'26',
+    ],
+    metrics: [
+      ['Reports automated', '75%'], ['FTE hours freed', '~90 hrs/day'],
+      ['S&S inventory reduction', '20%'], ['Prakriti dashboards', 'Live'],
+    ],
+    insight: '5 clusters on the critical path to full report automation.',
+  },
+  {
+    id: 'digmfg', name: 'Digital Manufacturing', owner: 'R. Chopade', theme: 'Operational Resilience', status: 'ok',
+    highlights: [
+      'Operator training improved ABB EO, Optimitiv optimisers',
+      'Remote Ops Pilot IU-GU complete',
+      'IoT sensor cost -25%',
+      'AI Shipment Management across 39 plants',
+      'PdM scaled 20 Lines • Refractory solution 50 Lines',
+      'GenAI Ops Agent — fuel mix + power analytics',
+    ],
+    forward: [
+      'Digicheck–SAP integration',
+      'Advanced Digital Command Centre alerts',
+      'Metal detection dumper • Smart LOTO',
+      'Fuel management HSD loss reduction',
+    ],
+    metrics: [
+      ['PdM lines', '20'], ['Shipment AI', '39 plants'],
+      ['IoT cost reduction', '~25%'], ['Refractory solution', '50 Lines'],
+    ],
+    insight: 'PdM momentum strong; next unlock is Smart LOTO + fuel management.',
+  },
+  {
+    id: 'mktg', name: 'Marketing', owner: 'T. Sidhu', theme: 'Customer & Channel', status: 'ok',
+    highlights: [
+      'Value goals Speed 2.0, Virtual Yard & Backhauling, OneCRM — ~₹400 Cr',
+      'PRAGATI vendor portal live',
+      'E-bidding ICL & KIL',
+      'OneCRM Institutional live',
+      'Cost optimisation ~₹15 Cr vs OPEX budget',
+    ],
+    forward: [
+      'Agentic AI Call Centres & TASC',
+      'UltraBuddy for Rail',
+      'RISE Migration UAT Gateway',
+      'E-bidding SPEED 2.0 — 500+ Cr potential',
+      'Backhauling & Virtual Yard — 20+ Cr',
+    ],
+    metrics: [
+      ['Value target', '~₹400 Cr'], ['Cost optimisation', '~₹15 Cr'],
+      ['E-bidding potential', '500+ Cr'], ['Channel coverage', 'PAN India'],
+    ],
+    insight: 'Speed 2.0 + Yard + OneCRM concentrate most of the FY26 upside.',
+  },
+  {
+    id: 'digmkt', name: 'Digital Marketing', owner: 'K. Ramji', theme: 'Customer & Channel', status: 'ok',
+    highlights: [
+      '₹236.63 Cr generated FY26 • delta ₹37.41 Cr',
+      'Digital Orders 77.2% • ePOD 90%',
+      'Eye to Track — Active Driver 84%, Check-in 31%',
+      'UTC.ai nudges MVP live — 300+ dealers, 1000+ orders',
+      'RMC Control Tower 143 plants — Wave 1.2',
+    ],
+    forward: [
+      'Customer Connect app — Non-Trade',
+      'New TPC Web & Mobile — Q1',
+      '2000+ ICL dealers → 85.9% digital orders',
+      'UTC.ai Q1\'27 — feedback + scheme nudges',
+      'BPD orders via Trade Connect',
+    ],
+    metrics: [
+      ['Value generated', '₹236.63 Cr'], ['Digital order rate', '77.2%'],
+      ['ePOD compliance', '90%'], ['AI nudge dealers', '300+'],
+    ],
+    insight: 'Digital channel at 77% — last 3 pts requires BPD + ICL long-tail.',
+  },
+  {
+    id: 'asg', name: 'Application Support', owner: 'M. Tarade', theme: 'Platform & Architecture', status: 'ok',
+    highlights: [
+      'SAP RISE Udaan Phase 1 go-live 12 Apr',
+      'State GST Pali Plant saving ₹7 Cr',
+      'CPT incoterm saving ₹3.5 Cr',
+      'Auto flagging of non-moving items',
+      'MFG RMC S&S — 1,500 invoices/month auto posting',
+      '99.50% system uptime • DORA Chatbot on MS Teams',
+    ],
+    forward: [
+      'UAE E-Invoice vendor finalised',
+      'UKSC Agentic AI — final proposal',
+      'QR code material goods issue',
+      'Uniform Vendor Onboarding proposal',
+      'TM1 budget FY26-27 — 80% complete',
+    ],
+    metrics: [
+      ['System uptime', '99.50%'], ['GST saving', '₹7 Cr'],
+      ['CPT saving', '₹3.5 Cr'], ['Auto posting', '1,500/mo'],
+    ],
+    insight: 'RISE hypercare window is the single largest delivery risk.',
+  },
+  {
+    id: 'aicoe', name: 'AI CoE', owner: 'R. Pawar', theme: 'Data & AI Leverage', status: 'scaling',
+    highlights: [
+      'DataPulse GenBI — Outlier Agent LIVE, Format Agent WIP',
+      'Pramaan Performance AI — ratings + comments rolled out HR',
+      'Dealer Nudges — 1000 orders, 300 dealers, 3 zones',
+      'Ultra Buddy — 24K questions, 4K dealers, ~300 daily',
+      'AI Unlocked — 7,500 employees, 1,500 attendance',
+    ],
+    forward: [
+      'HR Time Office — Agentic automation Q2',
+      'DI Release — Temp Credit Limit Agentic',
+      'DataPulse Sprint 3 — CPC UKSC Plant KPIs, Sales-RMC',
+      'Dealer Nudges — Central zone 22 May',
+      'Agentic AI LCNC guidelines published',
+    ],
+    metrics: [
+      ['Ultra Buddy queries', '24K'], ['Daily requests', '~300/day'],
+      ['AI Unlocked reach', '~7,500'], ['Dealer orders via nudges', '1,000+'],
+    ],
+    insight: 'Scaling curve steep — unlock is daily requests ≥1,000 & zone rollout.',
+  },
+  {
+    id: 'infra', name: 'Infrastructure', owner: 'P. Jain', theme: 'Platform & Architecture', status: 'ok',
+    highlights: [
+      'IT availability Dec 95% • Jan 99% • Feb 99.4%',
+      '45K+ tickets, 100% CS compliance, 20K+ endpoints',
+      'M365 Copilot — 450+ licences, 21 functions, 57% active',
+      '4–5 actions/day, ~2 hrs saved/week/user',
+      'SDWAN 330+ AP • Firmware 800+',
+      'Greenfield — Nathdwara, Rawan, Aligarh BF complete',
+    ],
+    forward: [
+      'IoT WHRS Packing Crusher VDA',
+      'Shahjahanpur, Patratu, Vizag GU go-live 17 Apr',
+      'MineOptima360 task force',
+      'EUS Managed Services — partner change May\'26',
+      'Secure, scalable, cost-optimised infra',
+    ],
+    metrics: [
+      ['IT availability', '99%+'], ['Copilot adoption', '57%'],
+      ['Time saved/user', '~2 hrs/wk'], ['SDWAN upgraded', '330+'],
+    ],
+    insight: 'Copilot adoption is the choke-point for workforce-augmentation value.',
+  },
+  {
+    id: 'infosec', name: 'InfoSec', owner: 'NK Swain', theme: 'Cyber & Risk', status: 'warn',
+    highlights: [
+      'OPEX saving target ₹3.90 Cr • committed ₹1.27 Cr • achieved ₹2 Cr',
+      'Phishing Mar\'26 9% (1935/21210) — targeted training',
+      'OT Cyber SRA — 23 plants',
+      'BAS 3rd party done — EDR/WAF/Proxy gaps found',
+      'Maturity 3.65/3.74 • Control compliance 96.84%',
+    ],
+    forward: [
+      'OT Cyber 11 plants — PO by 15 Apr',
+      'SRA FY27 — 23 plants, ₹30L saving over 3 years',
+      'Zscaler PoC — DLP, CASB, DSPM — May\'26',
+      'DPDP deadline 13 May\'27 • 3rd party May\'26',
+      'Hygiene controls — 11 plants',
+    ],
+    metrics: [
+      ['Control compliance', '96.84%'], ['Cyber maturity', '3.65/3.74'],
+      ['Phishing failure', '~9%'], ['OT SRA plants', '23'],
+    ],
+    insight: 'PO-by-15-Apr for OT Cyber 11 plants is the gating risk milestone.',
+  },
+  {
+    id: 'hr', name: 'HR & Capability', owner: 'S. Priyadarshi', theme: 'Digital Adoption', status: 'warn',
+    highlights: [
+      'Training 95% (147/155) — BRM Mfg & InfoSec 100%',
+      'Top behavioural — Stakeholder Mgmt, Step Up, Building High Performing Teams',
+      'Top functional — Copilot, AI Experimentation, CompTIA Cloud Security',
+      'Performance — IP/PDP/DFP/OP/SP (What + How)',
+    ],
+    forward: [
+      'DIT job re-evaluation in progress',
+      'Vendor & Contract Mgmt training — 33.3%',
+      'Continue Copilot Guided + Cloud Security programs',
+    ],
+    metrics: [
+      ['Training coverage', '95%'], ['Attrition', '1%'],
+      ['Copilot programme', 'Active'], ['Perf framework', 'IP/PDP/DFP/OP/SP'],
+    ],
+    insight: 'Capability depth is strong — change adoption remains the weakest link.',
+  },
+];
+
+const HEATMAP = [
+  ['Operational Resilience', 82], ['Platform & Arch', 68], ['ESG', 62],
+  ['Customer & Channel', 74], ['Data & AI', 55], ['Cyber & Risk', 65],
+  ['Digital Adoption', 42], ['Workforce', 50], ['Financial Value', 70],
+  ['Supply Chain', 72], ['Regulatory', 68], ['Safety', 60],
+  ['Quality', 65], ['Innovation', 45], ['Vendor Mgmt', 40],
+  ['Digital Twin', 35], ['HR Tech', 60], ['Infra Maturity', 72],
+];
+
+const RADAR_AXES = ['Resilience','Platform','ESG','Customer','Data & AI','Cyber','Adoption','Workforce'];
+const RADAR_ACTUAL = [82,68,62,74,55,65,42,50];
+const RADAR_TARGET = [90,80,75,82,72,78,70,72];
+
+const OPEX_TREND = [
+  {m:'Apr',v:1},{m:'May',v:4},{m:'Jun',v:7},{m:'Jul',v:8},
+  {m:'Aug',v:8},{m:'Sep',v:8.2},{m:'Oct',v:8.5},{m:'Nov',v:8.7},
+  {m:'Dec',v:8.7},{m:'Jan',v:9},{m:'Feb',v:9.2},{m:'Mar',v:11},
+];
+
+const THEMES = [
+  { name:'Operational Resilience', score:82, maturity:'RUN', trend:'up', adoption:88,
+    verticals:['Manufacturing','Digital Mfg'],
+    kpis:['PdM 20 lines','75% reports automated','Shipment AI 39 plants','S&S -20%'],
+    inits:['Predictive Asset Maintenance','Report Automation','AI Shipment Mgmt','CLIP Phase 2'],
+    process:'L1 Manufacture → L2 Kiln & Maintenance → L3 Digital Ops',
+    target:91 },
+  { name:'Platform & Architecture', score:68, maturity:'SCALING', trend:'flat', adoption:72,
+    verticals:['ASG','Infrastructure'],
+    kpis:['SAP uptime 99.5%','IT availability 99%','SDWAN 330+','Copilot 450 licences'],
+    inits:['SAP RISE Udaan','SDWAN expansion','Greenfield sites','Azure cloud'],
+    process:'L1 Technology → L2 SAP & ERP + Infra → L3 Platform Reliability',
+    target:80 },
+  { name:'ESG', score:62, maturity:'SCALING', trend:'flat', adoption:65,
+    verticals:['Digital Mfg','Infrastructure'],
+    kpis:['WHRS integration live','IoT footprint +','Energy/tonne tracked'],
+    inits:['WHRS AVEVA PI','IoT expansion','EV fleet pilot'],
+    process:'L1 Manufacture → L2 Energy & Environment → L3 Green Operations',
+    target:75 },
+  { name:'Customer & Channel', score:74, maturity:'SCALING', trend:'up', adoption:74,
+    verticals:['Marketing','Digital Marketing'],
+    kpis:['Digital orders 77.2%','ePOD 90%','₹236 Cr value','UTC.ai 300/day'],
+    inits:['Trade Connect','UTC.ai Nudges','Ultra Buddy','OneCRM','Speed 2.0'],
+    process:'L1 Commercial → L2 Order to Cash → L3 Digital Channel Ops',
+    target:80 },
+  { name:'Data & AI Leverage', score:55, maturity:'SCALING', trend:'up', adoption:52,
+    verticals:['AI CoE','Digital Marketing','Digital Mfg'],
+    kpis:['4 AI products live','24K Ultra Buddy queries','ML nudges 1000+ orders'],
+    inits:['DataPulse GenBI','Ultra Buddy Agentic','Pramaan AI','Dealer Nudges'],
+    process:'L1 Intelligence → L2 AI/ML Platforms → L3 Use Case Deployment',
+    target:72 },
+  { name:'Cyber & Risk', score:65, maturity:'SCALING', trend:'flat', adoption:62,
+    verticals:['InfoSec'],
+    kpis:['Control compliance 96.84%','Maturity 3.65/3.74','SRA 23 plants'],
+    inits:['OT Cyber 11 plants','Zscaler PoC','DPDP compliance','BAS'],
+    process:'L1 Security → L2 OT/IT Security → L3 Cyber Controls',
+    target:72 },
+  { name:'Digital Adoption & Change', score:42, maturity:'EMERGING', trend:'down', adoption:45,
+    verticals:['HR','Infrastructure','AI CoE'],
+    kpis:['Training 95%','Copilot 57% active','AI Unlocked 1500 attendance'],
+    inits:['AI Unlocked','Copilot Guided Programme','Prakriti operator training'],
+    process:'L1 People → L2 Capability Building → L3 Digital Skills',
+    target:80 },
+  { name:'Workforce Augmentation', score:50, maturity:'EMERGING', trend:'flat', adoption:48,
+    verticals:['Infrastructure','AI CoE','HR'],
+    kpis:['Copilot 2h/week saved','DORA Chatbot FAQs','DataPulse faster decisions'],
+    inits:['M365 Copilot','DORA Chatbot','Pramaan AI','DataPulse GenBI'],
+    process:'L1 People → L2 Productivity & Tools → L3 AI-Augmented Work',
+    target:65 },
+];
+
+const KPIS = [
+  ['Manufacturing','Operational Resilience','Report automation rate','Realisation','75%','100%','Near','DIT PMO'],
+  ['Manufacturing','Operational Resilience','FTE hours freed (Vidarbha)','Realisation','~90 hrs/day','>100 hrs/day','On','Operations'],
+  ['Manufacturing','Operational Resilience','Spares inventory reduction','Realisation','20%','20%','On','SAP MM'],
+  ['Dig. Manufacturing','Operational Resilience','PdM lines covered','Design','20 Lines','50 Lines','Scaling','Maximo'],
+  ['Dig. Manufacturing','Operational Resilience','Shipment AI plant coverage','Realisation','39 plants','50 plants','On','MES'],
+  ['Dig. Manufacturing','Operational Resilience','IoT sensor cost reduction','Realisation','~25%','25%','On','Procurement'],
+  ['Marketing','Customer & Channel','Marketing value target','Realisation','~₹400 Cr','₹400 Cr','On','Finance'],
+  ['Dig. Marketing','Customer & Channel','Digital order penetration','Realisation','77.2%','≥80%','Near','Trade Connect'],
+  ['Dig. Marketing','Customer & Channel','ePOD compliance','Realisation','90%','≥90%','On','Logistics'],
+  ['Dig. Marketing','Customer & Channel','UTC.ai daily requests','Realisation','~300/day','500/day','Near','UTC.ai'],
+  ['Dig. Marketing','Customer & Channel','RMC Control Tower plants','Design','143','292','Scaling','RCT platform'],
+  ['ASG','Platform & Architecture','SAP system uptime','Realisation','99.50%','≥99.5%','On','SAP Basis'],
+  ['ASG','Financial Value','GST automation savings','Realisation','₹7 Cr','₹7 Cr','On','SAP FI'],
+  ['ASG','Financial Value','CPT incoterm savings','Realisation','₹3.5 Cr','₹4 Cr','Near','SAP SD'],
+  ['ASG','Platform & Architecture','Auto invoice posting','Realisation','1500/month','2000/month','Near','SAP'],
+  ['AI CoE','Data & AI Leverage','Ultra Buddy dealer queries','Realisation','24K questions','50K/month','On','AI CoE platform'],
+  ['AI CoE','Data & AI Leverage','Daily AI requests','Realisation','~300/day','1000/day','Scaling','AI platform'],
+  ['AI CoE','Digital Adoption','AI Unlocked employee reach','Design','7,500','25,000','Scaling','HR LMS'],
+  ['Infrastructure','Platform & Architecture','IT service availability','Realisation','99%+','≥99%','On','ITSM'],
+  ['Infrastructure','Workforce Augmentation','Copilot active adoption','Realisation','57%','≥80%','Lagging','M365 Analytics'],
+  ['Infrastructure','Workforce Augmentation','Time saved per user/week','Realisation','~2 hrs','3 hrs','Near','M365'],
+  ['InfoSec','Cyber & Risk','Overall control compliance','Realisation','96.84%','≥98%','Near','GRC platform'],
+  ['InfoSec','Cyber & Risk','OT cyber maturity','Realisation','3.65/3.74','3.74/3.74','Near','CISO report'],
+  ['InfoSec','Cyber & Risk','Phishing failure rate','Design','~9%','<5%','Lagging','Awareness platform'],
+  ['InfoSec','Cyber & Risk','OT SRA plants','Design','23','46','Scaling','OT register'],
+  ['HR','Digital Adoption','DIT training coverage','Design','95%','100%','Near','LMS'],
+  ['HR','Workforce Augmentation','DIT headcount','Design','156','Stable','On','HRMS'],
+  ['Governance','Financial Value','OPEX savings %','Realisation','11.0%','12%','Near','Finance/Budget Lens'],
+].map(r => ({
+  vertical:r[0], theme:r[1], name:r[2], type:r[3], current:r[4], target:r[5], status:r[6], source:r[7],
+  spark: [Math.max(10, Math.random()*40+30), Math.max(30, Math.random()*30+50), Math.max(60, Math.random()*20+60)].map(v=>Math.round(v)),
+  formula: r[3]==='Realisation' ? 'Measured from source-system event log; aggregated monthly vs baseline.' : 'Design KPI — tracked against plan of record; not yet in realisation run-rate.',
+  updated: 'Apr 12, 2026',
+}));
+
+const PROCESS_TREE = [
+  { l1:'Manufacture', color:'#22C55E', coverage:82, l2:[
+    ['Kiln & Clinker Production','OEE, energy/tonne, downtime'],
+    ['Grinding & Blending','OOS rate, blend optimisation'],
+    ['Quality Assurance','First-pass yield, lab TAT'],
+    ['Maintenance & Reliability','MTTR, PM compliance, PdM'],
+  ]},
+  { l1:'Supply Chain & Logistics', color:'#3B7DD8', coverage:75, l2:[
+    ['Raw Material Procurement','RM DOH, e-auction utilisation'],
+    ['Outbound Dispatch','Truck TAT, dispatch adherence, ePOD'],
+    ['Fleet & Logistics','Fleet utilisation, Yard TAT'],
+    ['RMC Control Tower','Plant coverage, D-Day scheduling'],
+  ]},
+  { l1:'Commercial & Marketing', color:'#F59E0B', coverage:78, l2:[
+    ['Order to Cash','Digital order %, O2D time'],
+    ['Dealer & Channel Mgmt','Trade Connect adoption, AI nudges'],
+    ['Pricing & Margin','Speed 2.0, backhauling, e-bidding'],
+    ['Customer Engagement','UTC.ai, Eye to Track'],
+  ]},
+  { l1:'Finance & Governance', color:'#F9EE2F', coverage:72, l2:[
+    ['Financial Close','Close cycle time, auto-reconciliation'],
+    ['Regulatory & Tax','GST accuracy, e-invoice'],
+    ['IT Cost Mgmt','OPEX savings %, Budget Lens'],
+    ['Vendor & Partner Governance','Onboarding TAT, spend under mgmt'],
+  ]},
+  { l1:'Technology & Platform', color:'#A78BFA', coverage:70, l2:[
+    ['SAP & ERP','Uptime, RISE readiness'],
+    ['Infrastructure & Network','IT availability, SDWAN'],
+    ['Security OT/IT','Maturity, compliance, phishing'],
+    ['AI/ML Platform','Models in production, daily requests'],
+  ]},
+  { l1:'People & Organisation', color:'#7DD3FC', coverage:58, l2:[
+    ['HR & Capability','Training coverage, attrition'],
+    ['Performance Mgmt','DFP%, AI-assisted ratings'],
+    ['Productivity & Tools','Copilot adoption, hours saved'],
+  ]},
+];
+
+const VALUE_THEME_BARS = [
+  ['Operational Resilience', 88, 91, '#22C55E'],
+  ['Financial Value',        80, 80, '#F9EE2F'],
+  ['Customer & Channel',     74, 80, '#F59E0B'],
+  ['Cyber & Risk',           65, 72, '#EF4444'],
+  ['Platform & Arch',        65, 70, '#3B7DD8'],
+  ['Data & AI',              55, 72, '#A78BFA'],
+  ['Workforce Augmentation', 50, 65, '#7DD3FC'],
+  ['Digital Adoption',       42, 80, '#F97316'],
+];
+
+const PLATFORM_COVERAGE = [
+  ['AVEVA PI',85],['SAP S/4HANA',78],['IBM Maximo',75],['Trade Connect',77],
+  ['M365 Copilot',57],['Power Platform / BI',52],['AI/ML CoE',45],['Azure / Cloud',54],
+];
+
+const VALUE_TREND = [
+  {m:'Apr',v:18},{m:'May',v:25},{m:'Jun',v:32},{m:'Jul',v:42},
+  {m:'Aug',v:55},{m:'Sep',v:72},{m:'Oct',v:90},{m:'Nov',v:110},
+  {m:'Dec',v:135},{m:'Jan',v:165},{m:'Feb',v:195},{m:'Mar',v:236},
+];
+
+const MATURITY_BUCKETS = {
+  emerging: ['Digital Adoption','Workforce Augmentation','Innovation','Vendor Mgmt','Digital Twin','Data & AI'],
+  scaling:  ['Platform & Arch','ESG','Customer & Channel','Cyber & Risk','Financial Value','Supply Chain','Regulatory','HR Tech','Infra Maturity'],
+  run:      ['Operational Resilience','Quality','Safety'],
+};
+
+const ADOPTION_BARS = [
+  ['Operational Resilience',88,'#22C55E'],
+  ['Financial Value',80,'#F9EE2F'],
+  ['Customer & Channel',74,'#F59E0B'],
+  ['Platform & Arch',72,'#3B7DD8'],
+  ['Cyber & Risk',65,'#EF4444'],
+  ['ESG',65,'#14B8A6'],
+  ['Data & AI',52,'#A78BFA'],
+  ['Workforce Aug',48,'#7DD3FC'],
+  ['Digital Adoption',45,'#F97316'],
+  ['Innovation',30,'#6B7280'],
+];
+
+const DECISIONS = [
+  ['Predictive Maintenance AI','Resilience','Scale'],
+  ['UTC.ai AI/ML Nudges','Customer','Scale'],
+  ['Ultra Buddy Agentic','AI CoE','Scale'],
+  ['Trade Connect Digital Orders','Digital Marketing','Scale'],
+  ['SAP RISE / Project Udaan','ASG','Scale'],
+  ['M365 Copilot','Infrastructure','Scale'],
+  ['DataPulse GenBI','AI CoE','Scale'],
+  ['Pramaan Performance AI','HR/AI CoE','Transform'],
+  ['Digital Adoption Programme','HR','Transform'],
+  ['RMC Control Tower expansion','Digital Mfg','Transform'],
+  ['OT Cyber Controls','InfoSec','Transform'],
+  ['Power Platform/BI','Infrastructure','Continue'],
+  ['Governance / Budget Lens','Governance','Continue'],
+  ['Video Analytics','Digital Mfg','Continue'],
+  ['Legacy BI Tools (Tableau)','ASG','Sunset'],
+  ['Legacy Reporting Stack','Manufacturing','Sunset'],
+];
+
+const IMPACTS = [
+  {
+    id:'datapulse', name:'DataPulse GenBI', owner:'R. Pawar · AI CoE',
+    kpi:'Daily queries 300 → target 1000/day',
+    scenario:'Analysts revert to manual report prep — 240 hrs/week wasted, data-to-decision cycle extends from 2 hrs to 2 days. NCR decisions made on stale data, zone pricing corrections delayed.',
+    severity:'High',
+    affected:['Commercial','CFD','Sales','P&B'],
+    exposure:'₹397 Cr',
+    exposureNote:'Unrealised query self-service value (5-yr)',
+    date:'Q2 FY27 if adoption plateau continues',
+    mitigation:'Force-default DataPulse as homepage for 200 analyst-grade accounts; decommission Tableau access same day.',
+  },
+  {
+    id:'utcai', name:'UTC.ai Dealer Nudges', owner:'R. Pawar · AI CoE',
+    kpi:'300 dealers → target 500/day requests',
+    scenario:'Dealer churn rate holds at 50/year instead of reducing to 20. ₹36 Cr revenue at risk from trade channel attrition. Competitor digital tools gain share in secondary market.',
+    severity:'Critical',
+    affected:['Trade/CRM','Commercial','Zone Heads'],
+    exposure:'₹36–90 Cr',
+    exposureNote:'Over 3 years (churn × avg dealer revenue ₹1.2 Cr)',
+    date:'Q1 FY27',
+    mitigation:'Mandate nudge opt-in for all dealers in Central zone rollout; tie scheme eligibility to app engagement.',
+  },
+  {
+    id:'udaan', name:'SAP RISE Udaan Phase 1', owner:'M. Tarade · ASG',
+    kpi:'Go-live 12 Apr — archiving completion',
+    scenario:'SAP ECC support cliff exposure post-2027. Finance close cycle remains manual for 40+ entities. RISE migration cost overrun risk escalates ₹15–25 Cr.',
+    severity:'Critical',
+    affected:['Finance','ASG','All business units on SAP'],
+    exposure:'₹15–25 Cr',
+    exposureNote:'Overrun risk + ECC extended support fees',
+    date:'Dec 2027 (SAP ECC support end)',
+    mitigation:'Go/no-go gate review by CDIO every 2 weeks; freeze scope for Phase 1 immediately.',
+  },
+  {
+    id:'copilot', name:'M365 Copilot', owner:'P. Jain · Infrastructure',
+    kpi:'57% active adoption → target 80%',
+    scenario:'Licence investment underutilised. 2 hrs/week time saving per user not realised across 450 users = ~900 hrs/week unrecovered. DIT capability gap widens vs industry.',
+    severity:'Medium',
+    affected:['All DIT functions','HR'],
+    exposure:'~₹2.7 Cr',
+    exposureNote:'Licence cost on 43% inactive users',
+    date:'Q3 FY27 (licence renewal decision)',
+    mitigation:'Embed Copilot in mandatory weekly team standups; create use-case playbook by function.',
+  },
+  {
+    id:'otcyber', name:'OT Cyber Controls (11 plants)', owner:'NK Swain · InfoSec',
+    kpi:'PO by 15 Apr, deployment FY27',
+    scenario:'11 plants remain exposed to OT threat vectors post BAS findings. Regulatory and insurance implications if breach occurs. Production downtime risk at kiln-level.',
+    severity:'Critical',
+    affected:['Manufacturing','InfoSec','Legal'],
+    exposure:'₹3–8 Cr/day',
+    exposureNote:'Production downtime per plant; insurance premium impact',
+    date:'Immediate (PO delay compounds timeline)',
+    mitigation:'CISO to present board-level exception note if PO not issued by 15 Apr; parallel-track vendor mobilisation.',
+  },
+  {
+    id:'rmcct', name:'RMC Control Tower', owner:'R. Chopade · Digital Mfg',
+    kpi:'143 plants → target 292 plants',
+    scenario:'D-Day scheduling conflicts and traffic restrictions unmanaged at 149 non-covered plants. Dispatch delays accumulate. ₹400 Cr marketing value goal at risk.',
+    severity:'High',
+    affected:['RMC','Logistics','Commercial'],
+    exposure:'₹20+ Cr',
+    exposureNote:'Backhauling and Virtual Yard value dependent on full coverage',
+    date:'Q2 FY27',
+    mitigation:'Prioritise Wave 2 rollout to top 30 volume plants; assign one implementation owner per cluster.',
+  },
+  {
+    id:'pramaan', name:'Pramaan Performance AI', owner:'S. Priyadarshi · HR',
+    kpi:'AI-generated ratings rolled out HR',
+    scenario:'Manager bias in performance ratings persists. DFP/OP/SP calibration inconsistent. Attrition risk among high performers who perceive unfair assessment.',
+    severity:'Medium',
+    affected:['HR','All DIT functions'],
+    exposure:'₹8–12 L',
+    exposureNote:'Per DIT hire × incremental churn',
+    date:'Q4 FY26 appraisal cycle',
+    mitigation:'Lock AI-generated comment as mandatory field in Pramaan; train all managers before appraisal window opens.',
+  },
+];
+
+const GATES = [
+  { id:'G0', name:'IDEATION',  desc:'Problem statement validated, AS IS value quantified, sponsor named.',
+    owner:'Business', checklist:['Problem statement signed','AS IS value baselined','Sponsor named','First-cut ROI sketch','Strategic-theme mapping','Intake ticket logged'] },
+  { id:'G1', name:'DESIGN',    desc:'Value Design complete (KPI hierarchy, AS IS / TO BE), cost estimate, go/no-go.',
+    owner:'DIT', checklist:['KPI hierarchy documented','AS IS / TO BE deltas','Cost estimate ±10%','Vendor shortlist','Architecture review','Go/no-go signed'] },
+  { id:'G2', name:'BUILD/UAT', desc:'System KPIs instrumented, baseline data captured, UAT sign-off.',
+    owner:'DIT', checklist:['KPIs instrumented in source','Baseline data frozen','UAT test pack passed','Integration checks green','Cutover runbook','Business UAT sign-off'] },
+  { id:'G3', name:'PILOT',     desc:'30-day live pilot, ≥30% ramp, adoption >20%, first ₹ value claimed.',
+    owner:'Business', checklist:['30-day live','≥30% ramp','Adoption >20%','First ₹ value claimed','Issue burn-down <10%','Pilot retro signed'] },
+  { id:'G4', name:'SCALE',     desc:'90%+ ramp, adoption >80%, value confirmed by Finance, templatised.',
+    owner:'Finance', checklist:['≥90% ramp','Adoption >80%','Finance sign-off on value','Playbook templatised','Support model stable','BAU transition'] },
+];
+
+const GATE_INITIATIVES = [
+  { name:'DataPulse GenBI', gate:'G3', note:'30% ramp achieved, 300 queries/day, Finance sign-off pending', status:'Blocked: Finance validation outstanding', daysInGate:48, review:'May 15',
+    value:{G0:0,G1:0,G2:0,G3:325,G4:1083} },
+  { name:'UTC.ai Nudges', gate:'G3', note:'3 zones live, 1000 orders attributed', status:'On track for G4 May\'26', daysInGate:32, review:'May 22',
+    value:{G0:0,G1:0,G2:0,G3:180,G4:720} },
+  { name:'SAP RISE Udaan', gate:'G2', note:'Phase 1 go-live 12 Apr', status:'At gate — awaiting hypercare sign-off', daysInGate:9, review:'May 08',
+    value:{G0:0,G1:0,G2:150,G3:600,G4:1500} },
+  { name:'Ultra Buddy', gate:'G3', note:'24K queries, dealer NPS improving', status:'On track', daysInGate:55, review:'Jun 01',
+    value:{G0:0,G1:0,G2:0,G3:210,G4:820} },
+  { name:'M365 Copilot', gate:'G3', note:'57% adoption — below 80% gate threshold', status:'Blocked: adoption gate not cleared', daysInGate:112, review:'May 30',
+    value:{G0:0,G1:0,G2:0,G3:95,G4:540} },
+  { name:'OT Cyber', gate:'G2', note:'PO pending, 11 plants', status:'At gate', daysInGate:21, review:'Apr 25',
+    value:{G0:0,G1:0,G2:40,G3:260,G4:900} },
+  { name:'Pramaan AI', gate:'G3', note:'Ratings rolled out, manager training pending', status:'Near gate', daysInGate:38, review:'May 18',
+    value:{G0:0,G1:0,G2:0,G3:60,G4:240} },
+  { name:'RMC Control Tower', gate:'G3', note:'143/292 plants — scale gate requires full coverage', status:'In progress', daysInGate:78, review:'Jun 10',
+    value:{G0:0,G1:0,G2:0,G3:420,G4:2000} },
+];
+
+const DQ_ROWS = [
+  ['Digital order penetration','Trade Connect','Live API','Daily','System auto','High',null],
+  ['SAP system uptime','SAP Basis','Live API','Hourly','IT Ops','High',null],
+  ['Report automation rate','DIT PMO','Manual','Monthly','K. Karuppiah','Medium','Self-reported'],
+  ['Ultra Buddy queries','AI CoE platform','Live API','Daily','System auto','High',null],
+  ['OPEX savings %','Finance/Budget Lens','Derived','Monthly','CFO office','High',null],
+  ['Copilot active adoption','M365 Analytics','Live API','Weekly','IT Ops','High',null],
+  ['Marketing value ₹400 Cr','Finance','Manual','Quarterly','Finance team','Medium','Target basis disputed'],
+  ['Phishing failure rate','Awareness platform','Live API','Per-campaign','InfoSec','High',null],
+  ['PdM lines covered','Maximo','Manual','Monthly','R. Chopade','Medium','Maximo not fully integrated'],
+  ['DIT training coverage','LMS','Live API','Weekly','HR LMS','High',null],
+  ['CPT incoterm savings','SAP SD','Derived','Monthly','Finance','Medium','Methodology under review'],
+  ['IoT sensor cost reduction','Procurement','Manual','Quarterly','Procurement','Low','Single data point, no trend'],
+];
+
+const DQ_CONTROLS = [
+  { n:1, title:'Source Instrumentation',
+    what:'Every KPI must map to a named source system and a named data owner. No unnamed or "as reported" sources.',
+    gap:'8 of 28 KPIs have no live system feed.',
+    action:'DIT PMO to create source registry — system name, API/extract method, refresh frequency, owner — by 30 May. Flag any KPI without a live feed as "Unverified".' },
+  { n:2, title:'Business Owner Sign-off Cadence',
+    what:'Every KPI signed off by the business owner (not DIT) on a defined cadence — monthly for operational, quarterly for financial.',
+    gap:'12 of 28 have no formal sign-off in last 30 days.',
+    action:'Introduce monthly "KPI Attestation" workflow — business owner receives a pre-filled form, confirms or disputes the value. Dashboard shows last attestation date and owner name per KPI.' },
+  { n:3, title:'Methodology Documentation',
+    what:'For every derived or calculated KPI, publish the formula, assumptions, and what counts (and doesn\'t count) as realised value.',
+    gap:'Marketing value (₹400 Cr) and OPEX savings (11%) methodologies not publicly documented within DIT.',
+    action:'Publish a one-page KPI definition sheet per Business KPI in the Value Design tab. Lock formula version with a change log.' },
+  { n:4, title:'Baseline Lock & Change Control',
+    what:'AS IS baseline must be locked before any initiative starts measuring TO BE improvement. Changing baseline retroactively inflates value claims.',
+    gap:'DataPulse query count baseline not formally locked — risk of "goal post moving".',
+    action:'CDIO to countersign baseline values at G1 gate. Any baseline revision requires CFO + CDIO sign-off and is logged with reason.' },
+  { n:5, title:'Triangulation / Cross-Validation',
+    what:'High-value KPIs (>₹50 Cr impact) must be validated against at least one independent source — e.g. Finance ledger vs system report.',
+    gap:'Query Self-Service Uplift (₹1050L) relies solely on DataPulse query count with no helpdesk cross-check.',
+    action:'For every KPI with >₹50 Cr impact, identify a triangulation source. Add to the Data Quality Matrix.' },
+  { n:6, title:'Dispute Resolution Process',
+    what:'When DIT and business owners disagree on a value, there must be a clear escalation path and resolution timeline — not a stale disputed figure.',
+    gap:'2 KPIs currently disputed with no resolution owner or deadline.',
+    action:'Open disputes shown in red. Dispute owner (CDIO or CFO) has 15 business days to resolve. Disputed values flagged ⚠ and excluded from CDIO presentation totals until resolved.' },
+];
+
+Object.assign(window, {
+  VERTICALS, HEATMAP, RADAR_AXES, RADAR_ACTUAL, RADAR_TARGET, OPEX_TREND,
+  THEMES, KPIS, PROCESS_TREE, VALUE_THEME_BARS, PLATFORM_COVERAGE, VALUE_TREND,
+  MATURITY_BUCKETS, ADOPTION_BARS, DECISIONS, IMPACTS, GATES, GATE_INITIATIVES,
+  DQ_ROWS, DQ_CONTROLS,
+});
+
+</script>
+<script type="text/babel">
+// Shared UI primitives
+const R = window.Recharts || {};
+const { useState, useMemo, useEffect, useRef } = React;
+
+// Tiny SVG icon helpers (avoid lucide-react dependency)
+const Icon = ({ d, size=14, className='', stroke='currentColor', fill='none', w=2 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={stroke} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" className={className}>
+    {d}
+  </svg>
+);
+const ArrowUp    = (p) => <Icon {...p} d={<><polyline points="18 15 12 9 6 15"/></>}/>;
+const ArrowDown  = (p) => <Icon {...p} d={<><polyline points="6 9 12 15 18 9"/></>}/>;
+const ArrowRight = (p) => <Icon {...p} d={<><polyline points="9 6 15 12 9 18"/></>}/>;
+const Dash       = (p) => <Icon {...p} d={<><line x1="5" y1="12" x2="19" y2="12"/></>}/>;
+const CheckI     = (p) => <Icon {...p} d={<><polyline points="20 6 9 17 4 12"/></>}/>;
+const ClockI     = (p) => <Icon {...p} d={<><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>}/>;
+const AlertI     = (p) => <Icon {...p} d={<><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></>}/>;
+const ChevronR   = (p) => <Icon {...p} d={<><polyline points="9 18 15 12 9 6"/></>}/>;
+const ChevronD   = (p) => <Icon {...p} d={<><polyline points="6 9 12 15 18 9"/></>}/>;
+const Dot        = (p) => <Icon {...p} fill="currentColor" d={<><circle cx="12" cy="12" r="5"/></>}/>;
+const Search     = (p) => <Icon {...p} d={<><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>}/>;
+const Filter     = (p) => <Icon {...p} d={<><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></>}/>;
+const ArrowRightL= (p) => <Icon {...p} d={<><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></>}/>;
+
+function colorForScore(s) {
+  if (s >= 80) return '#22C55E';
+  if (s >= 65) return '#F59E0B';
+  if (s >= 50) return '#3B7DD8';
+  return '#F97316';
+}
+function sevColor(sev) {
+  if (sev === 'Critical') return '#EF4444';
+  if (sev === 'High') return '#F59E0B';
+  if (sev === 'Medium') return '#3B7DD8';
+  return '#8A8FA8';
+}
+function decColor(d) {
+  if (d === 'Scale') return '#22C55E';
+  if (d === 'Transform') return '#3B7DD8';
+  if (d === 'Continue') return '#8A8FA8';
+  if (d === 'Sunset') return '#EF4444';
+  return '#8A8FA8';
+}
+function statusColor(s) {
+  if (s === 'On' || s === 'On track') return '#22C55E';
+  if (s === 'Near' || s === 'Near target') return '#F59E0B';
+  if (s === 'Lagging') return '#EF4444';
+  if (s === 'Scaling') return '#3B7DD8';
+  return '#8A8FA8';
+}
+function matColor(m) {
+  if (m === 'RUN') return '#22C55E';
+  if (m === 'SCALING') return '#3B7DD8';
+  if (m === 'EMERGING') return '#F9EE2F';
+  return '#8A8FA8';
+}
+function trendIcon(t) {
+  if (t === 'up') return <ArrowUp size={12} stroke="#22C55E"/>;
+  if (t === 'down') return <ArrowDown size={12} stroke="#EF4444"/>;
+  return <Dash size={12} stroke="#8A8FA8"/>;
+}
+
+// Chip / Pill
+const Chip = ({ children, tone='silver', className='' }) => {
+  const tones = {
+    silver:  'text-[#8A8FA8] border-soft',
+    yellow:  'text-[#F9EE2F] border-[#F9EE2F]/30 bg-[#F9EE2F]/5',
+    green:   'text-[#22C55E] border-[#22C55E]/30 bg-[#22C55E]/5',
+    amber:   'text-[#F59E0B] border-[#F59E0B]/30 bg-[#F59E0B]/5',
+    red:     'text-[#EF4444] border-[#EF4444]/30 bg-[#EF4444]/5',
+    blue:    'text-[#3B7DD8] border-[#3B7DD8]/30 bg-[#3B7DD8]/5',
+    purple:  'text-[#A78BFA] border-[#A78BFA]/30 bg-[#A78BFA]/5',
+    teal:    'text-[#14B8A6] border-[#14B8A6]/30 bg-[#14B8A6]/5',
+    orange:  'text-[#F97316] border-[#F97316]/30 bg-[#F97316]/5',
+    dark:    'text-[#8A8FA8] border-soft bg-bg3/40',
+  };
+  return <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] border rounded-full mono tracking-wide uppercase ${tones[tone]} ${className}`}>{children}</span>;
+};
+
+const Pill = ({ children, color, dim=false }) => (
+  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] border rounded-full mono uppercase tracking-wide"
+        style={{ color, borderColor: color + (dim?'40':'60'), background: color + '10' }}>
+    {children}
+  </span>
+);
+
+// Four-dot status indicator
+const StatusDots = ({ level='ok' }) => {
+  const map = { ok:[1,1,1,1], scaling:[1,1,1,0], warn:[1,1,0,0], bad:[1,0,0,0] };
+  const c = level==='ok'?'#22C55E':level==='scaling'?'#3B7DD8':level==='warn'?'#F59E0B':'#EF4444';
+  return (
+    <span className="inline-flex items-center gap-[3px]">
+      {map[level].map((v,i)=>(
+        <span key={i} className="w-[6px] h-[6px]" style={{ background: v ? c : 'rgba(255,255,255,0.12)' }}/>
+      ))}
+    </span>
+  );
+};
+
+const KPICard = ({ label, value, sub, tone='yellow', right=null }) => {
+  const toneMap = {
+    yellow: { bar:'#F9EE2F', val:'text-[#F9EE2F]' },
+    green:  { bar:'#22C55E', val:'text-[#22C55E]' },
+    blue:   { bar:'#3B7DD8', val:'text-[#3B7DD8]' },
+    amber:  { bar:'#F59E0B', val:'text-[#F59E0B]' },
+    red:    { bar:'#EF4444', val:'text-[#EF4444]' },
+    silver: { bar:'#8A8FA8', val:'text-white' },
+  };
+  const t = toneMap[tone];
+  return (
+    <div className="relative bg-bg1 border border-soft p-4 flex flex-col gap-2 min-h-[110px]">
+      <div className="absolute left-0 top-0 bottom-0 w-[2px]" style={{ background: t.bar }}/>
+      <div className="flex items-start justify-between gap-3">
+        <span className="mono text-[10px] uppercase tracking-[0.15em] text-silver">{label}</span>
+        {right}
+      </div>
+      <div className={`text-[28px] font-semibold leading-none ${t.val}`} style={{ fontFeatureSettings:'"tnum"' }}>{value}</div>
+      {sub && <div className="text-[11px] text-silver mono">{sub}</div>}
+    </div>
+  );
+};
+
+// Section panel
+const Panel = ({ title, subtitle, children, className='', actions=null, pad=true }) => (
+  <div className={`bg-bg1 border border-soft flex flex-col ${className}`}>
+    {(title || subtitle) && (
+      <div className="flex items-center justify-between px-4 py-3 hair-b">
+        <div className="flex flex-col gap-0.5">
+          {title && <div className="text-[11px] mono uppercase tracking-[0.15em] text-white/90">{title}</div>}
+          {subtitle && <div className="text-[10px] mono uppercase tracking-wide text-silver">{subtitle}</div>}
+        </div>
+        {actions}
+      </div>
+    )}
+    <div className={pad ? 'p-4 flex-1' : 'flex-1'}>{children}</div>
+  </div>
+);
+
+// Section header (between sections)
+const SectionHeader = ({ num, title, desc, right=null }) => (
+  <div className="flex items-end justify-between gap-6 mb-4">
+    <div className="flex items-end gap-3">
+      <div className="mono text-[10px] text-silver tracking-[0.2em] uppercase pb-1">{num}</div>
+      <div>
+        <div className="text-[18px] font-semibold text-white">{title}</div>
+        {desc && <div className="text-[12px] text-silver mono mt-0.5">{desc}</div>}
+      </div>
+    </div>
+    {right}
+  </div>
+);
+
+// Horizontal bar (for score vs target)
+const HBar = ({ value, target=null, color='#F9EE2F', height=6, showTicks=true }) => (
+  <div className="relative w-full" style={{ height }}>
+    <div className="absolute inset-0 bg-white/5"/>
+    {target != null && (
+      <div className="absolute top-[-2px] bottom-[-2px] w-[1px] bg-white/40" style={{ left: `${target}%` }} />
+    )}
+    <div className="absolute top-0 bottom-0 left-0" style={{ width: `${value}%`, background: color }}/>
+    {showTicks && (
+      <div className="absolute left-0 right-0 top-0 bottom-0 flex justify-between opacity-20">
+        {[...Array(10)].map((_,i)=>(<span key={i} className="w-[1px] bg-white"/>))}
+      </div>
+    )}
+  </div>
+);
+
+// Mini sparkline (inline SVG)
+const Spark = ({ data, color='#F9EE2F', w=80, h=22 }) => {
+  if (!data || data.length<2) return null;
+  const max = Math.max(...data), min = Math.min(...data);
+  const pts = data.map((v,i)=>{
+    const x = (i/(data.length-1))*w;
+    const y = h - ((v-min)/((max-min)||1))*h;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  return (
+    <svg width={w} height={h} className="inline-block align-middle">
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5"/>
+      <circle cx={w} cy={h - ((data[data.length-1]-min)/((max-min)||1))*h} r="2" fill={color}/>
+    </svg>
+  );
+};
+
+// Reusable HBar row
+const BarRow = ({ label, value, target=null, color='#F9EE2F', right=null }) => (
+  <div className="grid grid-cols-[180px_1fr_auto] items-center gap-3 py-1.5">
+    <div className="text-[12px] text-white/90 truncate">{label}</div>
+    <HBar value={value} target={target} color={color} height={6}/>
+    <div className="mono text-[11px] text-silver min-w-[80px] text-right">
+      {right || (target!=null ? `${value}% / ${target}%` : `${value}%`)}
+    </div>
+  </div>
+);
+
+// Data-quality dot
+const ConfDot = ({ level }) => {
+  const m = { High:'#22C55E', Medium:'#F59E0B', Low:'#EF4444' };
+  const pulse = level === 'Low';
+  return (
+    <span className="relative inline-flex items-center justify-center w-[10px] h-[10px]">
+      <span className="w-[8px] h-[8px] rounded-full" style={{ background: m[level] }}/>
+      {pulse && <span className="absolute inset-0 rounded-full animate-ping" style={{ background: m[level], opacity: 0.6 }}/>}
+    </span>
+  );
+};
+
+Object.assign(window, {
+  R, Icon, ArrowUp, ArrowDown, ArrowRight, Dash, CheckI, ClockI, AlertI, ChevronR, ChevronD, Dot, Search, Filter, ArrowRightL,
+  colorForScore, sevColor, decColor, statusColor, matColor, trendIcon,
+  Chip, Pill, StatusDots, KPICard, Panel, SectionHeader, HBar, Spark, BarRow, ConfDot,
+});
+
+</script>
+<script type="text/babel">
+// Tab 0 — Overview
+const { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, Radar, LineChart, CartesianGrid, XAxis, YAxis, Line, ReferenceLine, Tooltip } = window.Recharts;
+
+function TabOverview() {
+  const radarData = RADAR_AXES.map((k,i)=>({ k, actual: RADAR_ACTUAL[i], target: RADAR_TARGET[i] }));
+  return (
+    <div className="p-6 space-y-6">
+      {/* Narrative banner */}
+      <div className="bg-bg1 border border-soft p-6 relative overflow-hidden">
+        <div className="absolute right-0 top-0 bottom-0 w-[2px] bg-acc"/>
+        <div className="flex flex-col lg:flex-row gap-6 lg:items-end justify-between">
+          <div className="max-w-3xl">
+            <div className="mono text-[10px] uppercase tracking-[0.2em] text-silver mb-3">// Executive narrative · FY25-26 · Q4</div>
+            <h1 className="text-[30px] leading-tight font-semibold text-white" style={{textWrap:'balance'}}>
+              Scaling Platforms · Deploying AI · <span className="text-acc">Driving Value at Enterprise Scale</span>
+            </h1>
+            <p className="text-[13px] text-silver mt-3 max-w-2xl">
+              18 DIT initiatives across 9 verticals. ₹557 Cr annualised target. 8 strategic themes. April 2026 status.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Chip tone="yellow">FY25-26 · Q4</Chip>
+            <Chip tone="green">18 Initiatives</Chip>
+            <Chip tone="blue">₹450 Cr Achieved</Chip>
+            <Chip tone="orange">81% Attainment</Chip>
+          </div>
+        </div>
+      </div>
+
+      {/* 4 KPI cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <KPICard label="Annualised target" value="₹557 Cr" sub="FY25-26 plan of record" tone="yellow"/>
+        <KPICard label="In-year achieved" value="₹450 Cr" sub="81% attainment" tone="green"/>
+        <KPICard label="Digital marketing value" value="₹236 Cr" sub="FY26 delta ₹37.41 Cr" tone="blue"/>
+        <KPICard label="Marketing value goal" value="~₹400 Cr" sub="Speed 2.0 + Yard + OneCRM" tone="amber"/>
+      </div>
+
+      {/* Radar + heatmap */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-3">
+        <Panel title="Maturity radar" subtitle="Actual vs target · 8 themes">
+          <div className="h-[260px]">
+            <ResponsiveContainer>
+              <RadarChart data={radarData} outerRadius="75%">
+                <PolarGrid stroke="rgba(255,255,255,0.08)"/>
+                <PolarAngleAxis dataKey="k" tick={{ fill:'#8A8FA8', fontSize:10, fontFamily:'DM Mono' }}/>
+                <Radar name="Target" dataKey="target" stroke="#F9EE2F" strokeDasharray="3 3" strokeOpacity={0.8} fill="#F9EE2F" fillOpacity={0.06}/>
+                <Radar name="Actual" dataKey="actual" stroke="#F9EE2F" fill="#F9EE2F" fillOpacity={0.18}/>
+                <Tooltip/>
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex items-center gap-4 mt-3 mono text-[10px] text-silver">
+            <span className="flex items-center gap-1.5"><span className="w-3 h-[2px] bg-acc"/>Actual</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 border-t border-dashed border-acc"/>Target</span>
+          </div>
+        </Panel>
+
+        <Panel title="Digital health heatmap" subtitle="18 dimensions · score 0–100">
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-[3px]">
+            {HEATMAP.map(([name,score]) => (
+              <div key={name} className="relative aspect-[5/4] p-2.5 flex flex-col justify-between"
+                   style={{ background: colorForScore(score)+'1f', borderLeft:`2px solid ${colorForScore(score)}` }}>
+                <div className="text-[10px] text-white/80 leading-tight" style={{textWrap:'balance'}}>{name}</div>
+                <div className="mono text-[20px] font-semibold" style={{ color: colorForScore(score) }}>{score}</div>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-3 mt-3 mono text-[10px] text-silver">
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2" style={{background:'#22C55E'}}/>≥80</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2" style={{background:'#F59E0B'}}/>≥65</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2" style={{background:'#3B7DD8'}}/>≥50</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2" style={{background:'#F97316'}}/>{'<50'}</span>
+          </div>
+        </Panel>
+      </div>
+
+      {/* OPEX trend */}
+      <Panel title="Governance · OPEX savings trend" subtitle="FY25-26 · monthly · % vs 12% target">
+        <div className="h-[200px]">
+          <ResponsiveContainer>
+            <LineChart data={OPEX_TREND} margin={{ top:10, right:20, left:0, bottom:0 }}>
+              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false}/>
+              <XAxis dataKey="m" tickLine={false} axisLine={{ stroke:'rgba(255,255,255,0.12)' }}/>
+              <YAxis tickLine={false} axisLine={false} domain={[0,14]} unit="%"/>
+              <Tooltip contentStyle={{ background:'#0E0F14', border:'1px solid rgba(255,255,255,0.12)' }}/>
+              <ReferenceLine y={12} stroke="#8A8FA8" strokeDasharray="3 3" label={{ value:'Target 12%', position:'insideTopRight', fill:'#8A8FA8', fontSize:10, fontFamily:'DM Mono' }}/>
+              <Line type="monotone" dataKey="v" stroke="#F9EE2F" strokeWidth={2} dot={{ r:3, fill:'#F9EE2F' }} activeDot={{ r:4 }}/>
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+window.TabOverview = TabOverview;
+
+</script>
+<script type="text/babel">
+// Tab 1 — Verticals
+function TabVerticals() {
+  const [sel, setSel] = useState(VERTICALS[0].id);
+  const v = VERTICALS.find(x => x.id === sel);
+  return (
+    <div className="p-6 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4">
+      <div className="flex flex-col gap-1.5">
+        <div className="mono text-[10px] uppercase tracking-[0.15em] text-silver px-1 mb-1">// 9 Verticals</div>
+        {VERTICALS.map(x => {
+          const active = x.id === sel;
+          return (
+            <button key={x.id} onClick={()=>setSel(x.id)}
+              className={`text-left p-3 border ${active?'border-acc bg-acc/5':'border-soft bg-bg1 hover:bg-bg2'} transition`}
+              style={active?{ boxShadow:'inset 2px 0 0 #F9EE2F' }:{}}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-medium text-white truncate">{x.name}</div>
+                  <div className="mono text-[10px] text-silver truncate">{x.owner}</div>
+                </div>
+                <StatusDots level={x.status}/>
+              </div>
+              <div className="mt-2"><Chip tone="silver">{x.theme}</Chip></div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="bg-bg1 border border-soft p-6 min-h-[560px]">
+        <div className="flex items-start justify-between gap-6 hair-b pb-4 mb-5">
+          <div>
+            <div className="mono text-[10px] uppercase tracking-[0.2em] text-silver mb-2">// Vertical · {VERTICALS.findIndex(x=>x.id===sel)+1}/9</div>
+            <h2 className="text-[26px] font-semibold text-white leading-tight">{v.name}</h2>
+            <div className="mono text-[12px] text-silver mt-1">Owner: <span className="text-white/80">{v.owner}</span></div>
+          </div>
+          <div className="flex flex-col items-end gap-2">
+            <Chip tone="yellow">{v.theme}</Chip>
+            <div className="mono text-[10px] text-silver">STATUS</div>
+            <StatusDots level={v.status}/>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="space-y-3">
+            <div className="mono text-[10px] uppercase tracking-[0.15em] text-acc">// Highlights</div>
+            <ul className="space-y-2">
+              {v.highlights.map((h,i)=>(
+                <li key={i} className="text-[13px] text-white/90 flex gap-3">
+                  <span className="mono text-silver text-[10px] mt-1">{String(i+1).padStart(2,'0')}</span>
+                  <span style={{textWrap:'pretty'}}>{h}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-3">
+            <div className="mono text-[10px] uppercase tracking-[0.15em] text-[#3B7DD8]">// Forward agenda</div>
+            <ul className="space-y-2">
+              {v.forward.map((h,i)=>(
+                <li key={i} className="text-[13px] text-white/90 flex gap-3">
+                  <ArrowRightL size={12} stroke="#3B7DD8" className="mt-1 flex-shrink-0"/>
+                  <span style={{textWrap:'pretty'}}>{h}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-6">
+          <div className="mono text-[10px] uppercase tracking-[0.15em] text-silver mb-2">// Metrics</div>
+          <div className="grid grid-cols-2 gap-[1px] bg-white/5">
+            {v.metrics.map(([k,val],i)=>(
+              <div key={i} className="bg-bg1 p-3 flex items-center justify-between gap-3">
+                <div className="mono text-[10px] uppercase tracking-wide text-silver">{k}</div>
+                <div className="mono text-[15px] font-semibold text-acc">{val}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-5 p-3 border border-acc/30 bg-acc/5 flex items-start gap-3">
+          <div className="mono text-[10px] uppercase tracking-widest text-acc flex-shrink-0 mt-0.5">// Insight</div>
+          <div className="text-[12px] text-white/90">{v.insight}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+window.TabVerticals = TabVerticals;
+
+</script>
+<script type="text/babel">
+// Tab 2 — Theme Map
+function TabThemes() {
+  const [expanded, setExpanded] = useState(THEMES[0].name);
+  return (
+    <div className="p-6 space-y-5">
+      <div className="bg-bg1 border border-soft">
+        <div className="grid grid-cols-[2fr_60px_110px_50px_80px_30px] px-4 py-2.5 hair-b mono text-[10px] uppercase tracking-wide text-silver">
+          <div>Theme</div><div className="text-right">Score</div><div>Maturity</div><div>Trend</div><div className="text-right">Adoption</div><div/>
+        </div>
+        {THEMES.map(t => {
+          const open = expanded === t.name;
+          return (
+            <div key={t.name} className="border-b border-soft last:border-b-0">
+              <button onClick={()=>setExpanded(open?null:t.name)}
+                className={`w-full grid grid-cols-[2fr_60px_110px_50px_80px_30px] items-center px-4 py-3 text-left hover:bg-bg2 transition ${open?'bg-bg2':''}`}>
+                <div className="text-[13px] text-white">{t.name}</div>
+                <div className="mono text-[14px] font-semibold text-right" style={{ color: colorForScore(t.score) }}>{t.score}</div>
+                <div><Pill color={matColor(t.maturity)}>{t.maturity}</Pill></div>
+                <div>{trendIcon(t.trend)}</div>
+                <div className="mono text-[12px] text-silver text-right">{t.adoption}%</div>
+                <div className="text-silver">{open ? <ChevronD size={14}/> : <ChevronR size={14}/>}</div>
+              </button>
+              {open && (
+                <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_1fr_1fr] gap-5 p-5 hair-t bg-bg0/40">
+                  <div>
+                    <div className="mono text-[10px] uppercase tracking-widest text-silver mb-2">// Linked verticals</div>
+                    <div className="flex flex-wrap gap-1.5 mb-4">
+                      {t.verticals.map(x => <Chip key={x} tone="dark">{x}</Chip>)}
+                    </div>
+                    <div className="mono text-[10px] uppercase tracking-widest text-silver mb-2">// Score vs target</div>
+                    <HBar value={t.score} target={t.target} color={colorForScore(t.score)} height={10}/>
+                    <div className="flex justify-between mono text-[10px] text-silver mt-1">
+                      <span>Actual {t.score}</span><span>Target {t.target}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mono text-[10px] uppercase tracking-widest text-acc mb-2">// KPIs</div>
+                    <ul className="space-y-1.5 mb-4">
+                      {t.kpis.map((k,i)=><li key={i} className="text-[12px] text-white/90 flex gap-2"><span className="mono text-silver text-[10px] mt-0.5">▸</span>{k}</li>)}
+                    </ul>
+                    <div className="mono text-[10px] uppercase tracking-widest text-silver mb-1">// Process path</div>
+                    <div className="mono text-[11px] text-white/70 leading-relaxed">{t.process}</div>
+                  </div>
+                  <div>
+                    <div className="mono text-[10px] uppercase tracking-widest text-[#3B7DD8] mb-2">// Initiatives</div>
+                    <ul className="space-y-1.5">
+                      {t.inits.map((k,i)=><li key={i} className="text-[12px] text-white/90 flex gap-2"><ArrowRightL size={10} stroke="#3B7DD8" className="mt-1"/>{k}</li>)}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Panel title="Gap analysis" subtitle="Design vs actual · 4 critical themes">
+          <div className="space-y-2 mt-1">
+            {[
+              ['Operational Resilience',88,91,'#22C55E'],
+              ['Customer & Channel',74,80,'#F59E0B'],
+              ['Data & AI',55,72,'#A78BFA'],
+              ['Digital Adoption',42,80,'#F97316'],
+            ].map(([n,a,d,c])=>(
+              <div key={n} className="py-2">
+                <div className="flex justify-between mono text-[10px] text-silver mb-1.5">
+                  <span className="text-white/90 mono text-[12px]">{n}</span>
+                  <span>{a}% actual · {d}% design · Δ{d-a}</span>
+                </div>
+                <div className="relative h-[8px] bg-white/5">
+                  <div className="absolute inset-y-0 left-0" style={{ width:`${d}%`, background:c, opacity:0.3 }}/>
+                  <div className="absolute inset-y-0 left-0" style={{ width:`${a}%`, background:c }}/>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel title="Theme interdependency" subtitle="Strong links (yellow) · weak links (dim)">
+          {(() => {
+            const names = THEMES.map(t => t.name);
+            // Deterministic matrix — strong if both themes share a vertical or related keyword
+            const shared = (i,j) => {
+              if (i===j) return 0;
+              const si = new Set(THEMES[i].verticals), sj = new Set(THEMES[j].verticals);
+              let n = 0; si.forEach(v => sj.has(v) && n++);
+              return n>=2 ? 2 : n>=1 ? 1 : 0;
+            };
+            return (
+              <div className="overflow-x-auto scroll-thin">
+                <table className="mono text-[9px] border-separate" style={{ borderSpacing: 2 }}>
+                  <thead>
+                    <tr>
+                      <td/>{names.map(n => (
+                        <th key={n} className="text-silver font-normal p-1 uppercase tracking-wider align-bottom" style={{ width:22, height:80 }}>
+                          <div style={{ transform:'rotate(-60deg)', transformOrigin:'left bottom', whiteSpace:'nowrap' }}>{n.split(' ').slice(0,2).join(' ')}</div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {names.map((ni,i)=>(
+                      <tr key={ni}>
+                        <th className="text-silver font-normal p-1 text-right uppercase tracking-wider whitespace-nowrap">{ni.split(' ').slice(0,2).join(' ')}</th>
+                        {names.map((nj,j)=>{
+                          const s = shared(i,j);
+                          const bg = i===j ? 'rgba(255,255,255,0.10)' : s===2 ? '#F9EE2F' : s===1 ? 'rgba(249,238,47,0.35)' : 'rgba(255,255,255,0.06)';
+                          return <td key={nj} style={{ width:22, height:22, background:bg }}/>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
+        </Panel>
+      </div>
+    </div>
+  );
+}
+window.TabThemes = TabThemes;
+
+</script>
+<script type="text/babel">
+// Tab 3 — KPI Tracker
+function TabKPIs() {
+  const [type, setType] = useState('All');
+  const [stat, setStat] = useState('All');
+  const [openRow, setOpenRow] = useState(null);
+
+  const filtered = useMemo(() => KPIS.filter(k => {
+    if (type !== 'All' && k.type !== type) return false;
+    if (stat !== 'All' && k.status !== stat) return false;
+    return true;
+  }), [type, stat]);
+
+  const FilterBtn = ({ v, cur, set, children }) => (
+    <button onClick={()=>set(v)}
+      className={`px-3 py-1.5 mono text-[10px] uppercase tracking-wider border transition ${cur===v?'border-acc bg-acc/10 text-acc':'border-soft text-silver hover:text-white hover:border-white/20'}`}>
+      {children}
+    </button>
+  );
+
+  return (
+    <div className="p-6 space-y-4">
+      <div className="bg-bg1 border border-soft p-3 flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-2">
+          <Filter size={12} className="text-silver"/>
+          <span className="mono text-[10px] uppercase tracking-wider text-silver">Type</span>
+          <FilterBtn v="All" cur={type} set={setType}>All</FilterBtn>
+          <FilterBtn v="Design" cur={type} set={setType}>Design</FilterBtn>
+          <FilterBtn v="Realisation" cur={type} set={setType}>Realisation</FilterBtn>
+        </div>
+        <div className="w-[1px] h-5 bg-white/10"/>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="mono text-[10px] uppercase tracking-wider text-silver">Status</span>
+          {['All','On','Near','Lagging','Scaling'].map(s=>(
+            <FilterBtn key={s} v={s} cur={stat} set={setStat}>
+              {s==='On'?'On track':s==='Near'?'Near target':s}
+            </FilterBtn>
+          ))}
+        </div>
+        <div className="ml-auto">
+          <Chip tone="yellow">{filtered.length} / {KPIS.length} KPIs</Chip>
+        </div>
+      </div>
+
+      <div className="bg-bg1 border border-soft overflow-hidden">
+        <div className="grid grid-cols-[1.1fr_1.3fr_2fr_90px_120px_120px_110px_120px] px-4 py-2.5 hair-b mono text-[10px] uppercase tracking-wider text-silver">
+          <div>Vertical</div><div>Theme</div><div>KPI</div><div>Type</div>
+          <div className="text-right">Current</div><div className="text-right">Target</div><div>Status</div><div>Source</div>
+        </div>
+        {filtered.map((k,i)=>{
+          const open = openRow === i;
+          return (
+            <div key={i} className={`border-b border-soft last:border-b-0 ${open?'bg-bg2':''}`}>
+              <button onClick={()=>setOpenRow(open?null:i)}
+                className="w-full grid grid-cols-[1.1fr_1.3fr_2fr_90px_120px_120px_110px_120px] items-center px-4 py-2.5 text-left hover:bg-bg2 transition group relative">
+                <span className={`absolute left-0 top-0 bottom-0 w-[2px] transition ${open?'bg-acc':'bg-transparent group-hover:bg-acc'}`}/>
+                <div className="text-[12px] text-white/90 truncate">{k.vertical}</div>
+                <div className="text-[12px] text-silver truncate">{k.theme}</div>
+                <div className="text-[12px] text-white truncate">{k.name}</div>
+                <div><Pill color={k.type==='Design'?'#A78BFA':'#14B8A6'}>{k.type.substring(0,4)}</Pill></div>
+                <div className="mono text-[12px] text-acc text-right">{k.current}</div>
+                <div className="mono text-[12px] text-silver text-right">{k.target}</div>
+                <div><Pill color={statusColor(k.status)}>{k.status==='On'?'On track':k.status==='Near'?'Near target':k.status}</Pill></div>
+                <div className="mono text-[10px] text-silver truncate">{k.source}</div>
+              </button>
+              {open && (
+                <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr_auto] gap-5 px-6 py-4 hair-t">
+                  <div>
+                    <div className="mono text-[10px] uppercase tracking-widest text-silver mb-1">// Formula / basis</div>
+                    <div className="text-[12px] text-white/90">{k.formula}</div>
+                    <div className="mono text-[10px] uppercase tracking-widest text-silver mt-3 mb-1">// Data source</div>
+                    <div className="text-[12px] text-white/90">{k.source} · updated {k.updated}</div>
+                  </div>
+                  <div>
+                    <div className="mono text-[10px] uppercase tracking-widest text-silver mb-1">// Trend</div>
+                    <div className="flex items-baseline gap-3">
+                      <Spark data={k.spark} color={statusColor(k.status)} w={140} h={32}/>
+                      <span className="mono text-[11px] text-silver">3-mo</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 min-w-[120px]">
+                    <div className="mono text-[10px] uppercase tracking-widest text-silver">// Current</div>
+                    <div className="mono text-[22px] font-semibold text-acc">{k.current}</div>
+                    <div className="mono text-[10px] text-silver">Target {k.target}</div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+window.TabKPIs = TabKPIs;
+
+</script>
+<script type="text/babel">
+// Tab 4 — Process View
+function TabProcess() {
+  const [open, setOpen] = useState(0);
+  const [l2Tip, setL2Tip] = useState(null);
+  return (
+    <div className="p-6 grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-4">
+      <div className="bg-bg1 border border-soft">
+        <div className="px-4 py-3 hair-b mono text-[10px] uppercase tracking-[0.15em] text-white/90">// Process tree · L1 → L2</div>
+        {PROCESS_TREE.map((p, i) => {
+          const isOpen = open === i;
+          return (
+            <div key={p.l1} className="border-b border-soft last:border-b-0">
+              <button onClick={()=>{ setOpen(isOpen?-1:i); setL2Tip(null); }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-bg2">
+                <span className="w-[3px] h-5" style={{ background: p.color }}/>
+                <span className="mono text-[10px] text-silver w-5">{String(i+1).padStart(2,'0')}</span>
+                <span className="flex-1 text-[14px] text-white font-medium">{p.l1}</span>
+                <span className="mono text-[11px] text-silver">{p.coverage}%</span>
+                <span className="text-silver">{isOpen ? <ChevronD size={14}/> : <ChevronR size={14}/>}</span>
+              </button>
+              {isOpen && (
+                <div className="bg-bg0/40 hair-t">
+                  {p.l2.map(([name, kpis], j) => (
+                    <button key={name} onClick={()=>setL2Tip(l2Tip === `${i}-${j}` ? null : `${i}-${j}`)}
+                      className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-bg2 border-b border-soft last:border-b-0">
+                      <span className="mono text-[10px] text-silver mt-0.5 flex-shrink-0">L2 · {String(j+1).padStart(2,'0')}</span>
+                      <div className="flex-1">
+                        <div className="text-[13px] text-white/90">{name}</div>
+                        {l2Tip === `${i}-${j}` && (
+                          <div className="mt-1.5 text-[11px] text-silver mono bg-bg3/50 border border-soft p-2">
+                            <span className="text-acc">KPIs · </span>{kpis}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <Panel title="Process digitalisation coverage" subtitle="% of L2 sub-processes with digital instrumentation">
+        <div className="space-y-4 mt-2">
+          {PROCESS_TREE.map(p => (
+            <div key={p.l1}>
+              <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-[3px] h-4" style={{background:p.color}}/>
+                  <span className="text-[12px] text-white">{p.l1}</span>
+                </div>
+                <span className="mono text-[12px] font-semibold" style={{color:p.color}}>{p.coverage}%</span>
+              </div>
+              <div className="relative h-[10px] bg-white/5">
+                <div className="absolute inset-y-0 left-0 transition-all duration-700" style={{ width:`${p.coverage}%`, background:p.color }}/>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 p-3 border border-soft bg-bg0/40 flex items-start gap-2">
+          <div className="mono text-[10px] uppercase tracking-widest text-acc flex-shrink-0">// Insight</div>
+          <div className="text-[12px] text-white/90">
+            People & Organisation (58%) is the weakest link — digital capability build-out lags process modernisation.
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+window.TabProcess = TabProcess;
+
+</script>
+<script type="text/babel">
+// Tab 5 — Value Realisation
+const { AreaChart, Area } = window.Recharts;
+
+function TabValue() {
+  return (
+    <div className="p-6 space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <KPICard label="Annualised target" value="₹557 Cr" sub="FY25-26" tone="yellow"/>
+        <KPICard label="In-year achieved" value="₹450 Cr" sub="81% attainment" tone="green"/>
+        <KPICard label="Digital marketing value" value="₹236 Cr" sub="Delta ₹37.41 Cr" tone="blue"/>
+        <KPICard label="Marketing value goal" value="~₹400 Cr" sub="Speed 2.0 + Yard + OneCRM" tone="amber"/>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Panel title="Value realisation by theme" subtitle="Design target (dim) vs actual">
+          <div className="space-y-3 mt-1">
+            {VALUE_THEME_BARS.map(([n,a,d,c])=>(
+              <div key={n}>
+                <div className="flex justify-between items-baseline mb-1">
+                  <span className="text-[12px] text-white/90">{n}</span>
+                  <span className="mono text-[11px] text-silver">{a}% / <span className="text-white/70">{d}%</span></span>
+                </div>
+                <div className="relative h-[8px] bg-white/5">
+                  <div className="absolute inset-y-0 left-0" style={{ width:`${d}%`, background:c, opacity:0.25 }}/>
+                  <div className="absolute inset-y-0 left-0" style={{ width:`${a}%`, background:c }}/>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel title="Platform coverage" subtitle="Active utilisation across DIT platform stack">
+          <div className="space-y-2.5 mt-1">
+            {PLATFORM_COVERAGE.map(([n,v])=>(
+              <div key={n}>
+                <div className="flex justify-between mb-1">
+                  <span className="text-[12px] text-white/90">{n}</span>
+                  <span className="mono text-[11px] text-acc">{v}%</span>
+                </div>
+                <div className="relative h-[6px] bg-white/5">
+                  <div className="absolute inset-y-0 left-0" style={{ width:`${v}%`, background: v>=70?'#22C55E':v>=55?'#F9EE2F':'#F59E0B' }}/>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+
+      <Panel title="Cumulative value realisation" subtitle="FY25-26 · ₹ Cr · monthly run-rate target ~₹46 Cr">
+        <div className="h-[260px]">
+          <ResponsiveContainer>
+            <AreaChart data={VALUE_TREND} margin={{ top:10, right:20, left:0, bottom:0 }}>
+              <defs>
+                <linearGradient id="gval" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#F9EE2F" stopOpacity={0.45}/>
+                  <stop offset="100%" stopColor="#F9EE2F" stopOpacity={0.02}/>
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false}/>
+              <XAxis dataKey="m" tickLine={false} axisLine={{stroke:'rgba(255,255,255,0.12)'}}/>
+              <YAxis tickLine={false} axisLine={false} unit=" Cr"/>
+              <Tooltip contentStyle={{ background:'#0E0F14', border:'1px solid rgba(255,255,255,0.12)' }} formatter={(v)=>[`₹${v} Cr`,'Value']}/>
+              <ReferenceLine y={46} stroke="#8A8FA8" strokeDasharray="3 3" label={{ value:'Run-rate target ₹46 Cr', position:'insideTopRight', fill:'#8A8FA8', fontSize:10, fontFamily:'DM Mono' }}/>
+              <Area type="monotone" dataKey="v" stroke="#F9EE2F" strokeWidth={2} fill="url(#gval)"/>
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+window.TabValue = TabValue;
+
+</script>
+<script type="text/babel">
+// Tab 6 — Maturity
+function TabMaturity() {
+  const stages = [
+    { key:'emerging', label:'Crawl / Emerging', count: MATURITY_BUCKETS.emerging.length, color:'#F9EE2F', items: MATURITY_BUCKETS.emerging },
+    { key:'scaling',  label:'Walk / Scaling',   count: MATURITY_BUCKETS.scaling.length,  color:'#3B7DD8', items: MATURITY_BUCKETS.scaling  },
+    { key:'run',      label:'Run / Optimised',  count: MATURITY_BUCKETS.run.length,      color:'#22C55E', items: MATURITY_BUCKETS.run      },
+  ];
+  return (
+    <div className="p-6 space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-[2px] bg-white/5">
+        {stages.map(s => (
+          <div key={s.key} className="bg-bg1 p-5 relative">
+            <div className="absolute left-0 top-0 bottom-0 w-[2px]" style={{background:s.color}}/>
+            <div className="mono text-[10px] uppercase tracking-[0.15em] text-silver">{s.label}</div>
+            <div className="mono text-[52px] font-semibold leading-none mt-2" style={{color:s.color}}>{s.count}</div>
+            <div className="mono text-[10px] uppercase tracking-wide text-silver mt-2">Initiatives at stage</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-[2px] bg-white/5">
+        {stages.map(s => (
+          <div key={s.key} className="bg-bg1 p-4">
+            <div className="mono text-[10px] uppercase tracking-widest mb-3" style={{color:s.color}}>// {s.label}</div>
+            <ul className="space-y-1.5">
+              {s.items.map((x,i)=>(
+                <li key={i} className="flex items-center gap-2 text-[13px] text-white/90">
+                  <span className="mono text-[10px] text-silver w-6">{String(i+1).padStart(2,'0')}</span>
+                  <span className="w-1 h-1" style={{background:s.color}}/>
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <Panel title="Adoption rate by theme" subtitle="Target reference line at 80%">
+        <div className="relative mt-3">
+          <div className="absolute top-0 bottom-0 pointer-events-none" style={{ left:'calc(180px + 80%*(100% - 180px - 80px)/100)' }}/>
+          <div className="space-y-1.5">
+            {ADOPTION_BARS.map(([n,v,c])=>(
+              <div key={n} className="grid grid-cols-[180px_1fr_60px] items-center gap-3">
+                <div className="text-[12px] text-white/90 truncate">{n}</div>
+                <div className="relative h-[8px] bg-white/5">
+                  <div className="absolute top-[-3px] bottom-[-3px] w-[1px] bg-white/50" style={{ left:'80%' }}/>
+                  <div className="absolute inset-y-0 left-0" style={{ width:`${v}%`, background:c }}/>
+                </div>
+                <div className="mono text-[11px] text-right" style={{color:c}}>{v}%</div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 mono text-[10px] text-silver flex items-center gap-2">
+            <span className="inline-block w-3 border-t border-white/50"/>
+            <span>Enterprise adoption target · 80%</span>
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+window.TabMaturity = TabMaturity;
+
+</script>
+<script type="text/babel">
+// Tab 7 — Decisions
+const { PieChart, Pie, Cell, Legend } = window.Recharts;
+
+function TabDecisions() {
+  const counts = DECISIONS.reduce((a,[_,__,d])=>{ a[d]=(a[d]||0)+1; return a; },{});
+  const pieData = [
+    { name:'Scale', value:counts.Scale||0, color:'#22C55E' },
+    { name:'Transform', value:counts.Transform||0, color:'#3B7DD8' },
+    { name:'Continue', value:counts.Continue||0, color:'#8A8FA8' },
+    { name:'Sunset', value:counts.Sunset||0, color:'#EF4444' },
+  ];
+  return (
+    <div className="p-6 grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4">
+      <div className="bg-bg1 border border-soft overflow-hidden">
+        <div className="px-4 py-3 hair-b mono text-[10px] uppercase tracking-[0.15em] text-white/90 flex justify-between items-center">
+          <span>// Decision queue · 16 initiatives</span>
+          <Chip tone="yellow">Apr 2026 review</Chip>
+        </div>
+        <div className="grid grid-cols-[2fr_1fr_130px] px-4 py-2.5 hair-b mono text-[10px] uppercase tracking-wider text-silver">
+          <div>Initiative</div><div>Theme</div><div>Action</div>
+        </div>
+        {DECISIONS.map(([n,t,d],i)=>(
+          <div key={n} className="grid grid-cols-[2fr_1fr_130px] items-center px-4 py-3 hover:bg-bg2 border-b border-soft last:border-b-0 transition group relative">
+            <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-transparent group-hover:bg-acc"/>
+            <div className="text-[13px] text-white">{n}</div>
+            <div className="text-[12px] text-silver">{t}</div>
+            <div><Pill color={decColor(d)}>{d}</Pill></div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <Panel title="Action mix" subtitle="Scale · Transform · Continue · Sunset">
+          <div className="h-[240px]">
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={2}>
+                  {pieData.map((e,i)=><Cell key={i} fill={e.color} stroke="#0E0F14" strokeWidth={2}/>)}
+                </Pie>
+                <Tooltip contentStyle={{ background:'#0E0F14', border:'1px solid rgba(255,255,255,0.12)' }}/>
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            {pieData.map(p=>(
+              <div key={p.name} className="flex items-center gap-2 p-2 border border-soft">
+                <span className="w-2.5 h-2.5" style={{background:p.color}}/>
+                <span className="text-[11px] text-white/90 flex-1">{p.name}</span>
+                <span className="mono text-[14px] font-semibold" style={{color:p.color}}>{p.value}</span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel title="CDIO insight" subtitle="What the mix is telling us">
+          <div className="space-y-3 text-[12px] text-white/90 leading-relaxed">
+            <p><span className="text-[#22C55E] mono uppercase text-[10px] tracking-widest">Scale · 7</span><br/>Initiatives with proven ROI and adoption — concentrate investment here to compound value.</p>
+            <p><span className="text-[#3B7DD8] mono uppercase text-[10px] tracking-widest">Transform · 4</span><br/>Tech is deployed but value is not flowing. The gap is change management, not engineering.</p>
+            <p><span className="text-[#EF4444] mono uppercase text-[10px] tracking-widest">Sunset · 2</span><br/>Legacy platforms already replaced — retire cleanly to free licence and support cost.</p>
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+window.TabDecisions = TabDecisions;
+
+</script>
+<script type="text/babel">
+// Tab 8 — Impact Analysis
+function TabImpact() {
+  const [sel, setSel] = useState(IMPACTS[0].id);
+  const v = IMPACTS.find(x => x.id === sel);
+  const crit = IMPACTS.filter(x => x.severity === 'Critical').length;
+  const high = IMPACTS.filter(x => x.severity === 'High').length;
+  return (
+    <div className="p-6 space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <KPICard label="Initiatives tracked" value={IMPACTS.length} sub="With quantified miss scenarios" tone="yellow"/>
+        <KPICard label="Critical risks" value={crit} sub="Board-level attention" tone="red"/>
+        <KPICard label="High risks" value={high} sub="Executive attention" tone="amber"/>
+        <KPICard label="Financial exposure" value="₹470+ Cr" sub="Total at stake if targets missed" tone="blue"/>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4">
+        <div className="flex flex-col gap-1.5">
+          <div className="mono text-[10px] uppercase tracking-[0.15em] text-silver px-1 mb-1">// Initiative selector</div>
+          {IMPACTS.map(x => {
+            const active = x.id === sel;
+            return (
+              <button key={x.id} onClick={()=>setSel(x.id)}
+                className={`text-left p-3 border transition ${active?'border-acc bg-acc/5':'border-soft bg-bg1 hover:bg-bg2'}`}
+                style={active?{ boxShadow:'inset 2px 0 0 #F9EE2F' }:{}}>
+                <div className="flex items-start justify-between gap-2 mb-1.5">
+                  <div className="text-[13px] font-medium text-white">{x.name}</div>
+                  <Pill color={sevColor(x.severity)}>{x.severity}</Pill>
+                </div>
+                <div className="mono text-[10px] text-silver truncate">{x.owner}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="bg-bg1 border border-soft p-6">
+          <div className="flex items-start justify-between gap-4 hair-b pb-4 mb-5">
+            <div>
+              <div className="mono text-[10px] uppercase tracking-[0.2em] text-silver mb-2">// Impact card</div>
+              <h2 className="text-[24px] font-semibold text-white leading-tight">{v.name}</h2>
+              <div className="mono text-[12px] text-silver mt-1">{v.owner}</div>
+            </div>
+            <Pill color={sevColor(v.severity)}>Severity · {v.severity}</Pill>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div>
+              <div className="mono text-[10px] uppercase tracking-widest text-acc mb-2">// Target KPI</div>
+              <div className="text-[14px] text-white">{v.kpi}</div>
+
+              <div className="mono text-[10px] uppercase tracking-widest text-[#EF4444] mt-5 mb-2">// Miss scenario</div>
+              <div className="text-[13px] text-white/90 leading-relaxed" style={{textWrap:'pretty'}}>{v.scenario}</div>
+
+              <div className="mono text-[10px] uppercase tracking-widest text-[#3B7DD8] mt-5 mb-2">// Mitigation lever</div>
+              <div className="text-[13px] text-white/90 leading-relaxed p-3 border border-[#3B7DD8]/30 bg-[#3B7DD8]/5" style={{textWrap:'pretty'}}>
+                <ArrowRightL size={11} stroke="#3B7DD8" className="inline mr-1"/>{v.mitigation}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <div className="mono text-[10px] uppercase tracking-widest text-silver mb-2">// Affected business units</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {v.affected.map(a => <Chip key={a} tone="dark">{a}</Chip>)}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2">
+                <div className="p-3 border border-soft bg-bg0/40">
+                  <div className="mono text-[10px] uppercase tracking-widest text-silver mb-1">// Financial exposure</div>
+                  <div className="mono text-[24px] font-semibold text-acc">{v.exposure}</div>
+                  <div className="mono text-[10px] text-silver mt-0.5">{v.exposureNote}</div>
+                </div>
+                <div className="p-3 border border-soft bg-bg0/40">
+                  <div className="mono text-[10px] uppercase tracking-widest text-silver mb-1">// Earliest consequence date</div>
+                  <div className="text-[14px] text-white">{v.date}</div>
+                </div>
+                <div className="p-3 border border-soft bg-bg0/40">
+                  <div className="mono text-[10px] uppercase tracking-widest text-silver mb-1">// Escalation path</div>
+                  <div className="text-[12px] text-white/90">CDIO → CFO review if mitigation not actioned within 10 business days.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+window.TabImpact = TabImpact;
+
+</script>
+<script type="text/babel">
+// Tab 9 — Stage Gate
+const { BarChart, Bar } = window.Recharts;
+
+function TabGates() {
+  const [selGate, setSelGate] = useState(null);
+  const [selInit, setSelInit] = useState(GATE_INITIATIVES[0].name);
+  const list = selGate ? GATE_INITIATIVES.filter(i => i.gate === selGate) : GATE_INITIATIVES;
+  const v = GATE_INITIATIVES.find(x => x.name === selInit) || GATE_INITIATIVES[0];
+  const chartData = GATES.map(g => ({ g: g.id, v: v.value[g.id] }));
+  const gateMeta = GATES.find(g => g.id === v.gate);
+
+  // Evidence checklist — simulate split done/outstanding by gate level
+  const gateIdx = GATES.findIndex(g => g.id === v.gate);
+  const doneList = GATES.slice(0, gateIdx).flatMap(g => g.checklist.map(c => ({ txt: c, gate: g.id })));
+  const currentChecklist = gateMeta.checklist;
+  // Arbitrarily split current: first half done, rest outstanding
+  const half = Math.ceil(currentChecklist.length / 2);
+  const curDone = currentChecklist.slice(0, half);
+  const curOut = currentChecklist.slice(half);
+
+  return (
+    <div className="p-6 space-y-4">
+      {/* Gate strip */}
+      <div className="bg-bg1 border border-soft p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="mono text-[10px] uppercase tracking-[0.15em] text-silver">// Gate progression · G0 → G4</div>
+          <button onClick={()=>setSelGate(null)} className="mono text-[10px] uppercase text-silver hover:text-acc">Clear filter</button>
+        </div>
+        <div className="grid grid-cols-5 gap-0">
+          {GATES.map((g, i) => {
+            const active = selGate === g.id;
+            const atGate = v.gate === g.id;
+            return (
+              <button key={g.id} onClick={()=>setSelGate(active?null:g.id)}
+                className={`relative p-3 border-l first:border-l-0 border-soft text-left transition ${active||atGate?'bg-acc/10':''}`}>
+                {atGate && <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-acc"/>}
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="mono text-[11px] font-semibold" style={{color: atGate?'#F9EE2F':'#8A8FA8'}}>{g.id}</div>
+                  <div className="mono text-[10px] tracking-wider" style={{color: atGate?'#F9EE2F':'#E7E9EF'}}>{g.name}</div>
+                </div>
+                <div className="text-[10px] text-silver leading-tight mono">{g.desc.split(',').slice(0,1)[0]}</div>
+                <div className="mt-2 flex items-center gap-1.5">
+                  <Chip tone="dark">{g.owner}</Chip>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-4">
+        <div className="bg-bg1 border border-soft overflow-hidden">
+          <div className="px-4 py-3 hair-b mono text-[10px] uppercase tracking-[0.15em] text-white/90 flex justify-between">
+            <span>// Initiative gate status</span>
+            {selGate && <Chip tone="yellow">Filtered · {selGate}</Chip>}
+          </div>
+          {list.map(i => {
+            const active = i.name === selInit;
+            return (
+              <button key={i.name} onClick={()=>setSelInit(i.name)}
+                className={`w-full text-left grid grid-cols-[80px_1fr_110px] items-center gap-3 px-4 py-3 hover:bg-bg2 border-b border-soft last:border-b-0 transition ${active?'bg-bg2':''}`}>
+                <span className={`mono text-[12px] font-semibold ${active?'text-acc':'text-white'}`}>{i.gate}</span>
+                <div>
+                  <div className="text-[13px] text-white">{i.name}</div>
+                  <div className="mono text-[10px] text-silver mt-0.5 truncate">{i.note}</div>
+                </div>
+                <div>
+                  <Pill color={i.status.startsWith('Blocked')?'#EF4444':i.status.startsWith('On track')?'#22C55E':i.status.startsWith('At gate')?'#F59E0B':'#3B7DD8'}>
+                    {i.status.split(':')[0]}
+                  </Pill>
+                </div>
+              </button>
+            );
+          })}
+          {list.length===0 && <div className="p-8 mono text-[11px] text-silver text-center">No initiatives at gate {selGate}.</div>}
+        </div>
+
+        <div className="space-y-4">
+          <div className="bg-bg1 border border-soft p-5">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <div className="mono text-[10px] uppercase tracking-[0.2em] text-silver mb-1">// Gate detail</div>
+                <h3 className="text-[20px] font-semibold text-white">{v.name}</h3>
+                <div className="mono text-[11px] text-silver mt-0.5">At gate <span className="text-acc">{v.gate}</span> · {v.daysInGate} days · Review {v.review}</div>
+              </div>
+              <Pill color={v.status.startsWith('Blocked')?'#EF4444':v.status.startsWith('On track')?'#22C55E':'#F59E0B'}>{v.status.split(':')[0]}</Pill>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <div className="mono text-[10px] uppercase tracking-widest text-[#22C55E] mb-2">// Done</div>
+                <ul className="space-y-1.5">
+                  {curDone.map((c,i)=>(
+                    <li key={i} className="flex items-start gap-2 text-[12px] text-white/90">
+                      <CheckI size={12} stroke="#22C55E" className="mt-0.5 flex-shrink-0"/>
+                      <span>{c}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <div className="mono text-[10px] uppercase tracking-widest text-[#F59E0B] mb-2">// Outstanding</div>
+                <ul className="space-y-1.5">
+                  {curOut.map((c,i)=>(
+                    <li key={i} className="flex items-start gap-2 text-[12px] text-white/90">
+                      <ClockI size={12} stroke="#F59E0B" className="mt-0.5 flex-shrink-0"/>
+                      <span>{c}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-[1px] bg-white/5 mt-5">
+              <div className="bg-bg1 p-3">
+                <div className="mono text-[10px] uppercase tracking-widest text-silver">// Claimed so far</div>
+                <div className="mono text-[20px] text-acc font-semibold mt-1">₹{Object.entries(v.value).filter(([g])=>g<=v.gate).reduce((a,[_,x])=>a+x,0)} L</div>
+              </div>
+              <div className="bg-bg1 p-3">
+                <div className="mono text-[10px] uppercase tracking-widest text-silver">// Unlocks at next gate</div>
+                <div className="mono text-[20px] text-white font-semibold mt-1">
+                  ₹{(() => { const next = GATES[GATES.findIndex(g=>g.id===v.gate)+1]; return next ? v.value[next.id] : 0; })()} L
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <Panel title="Value accumulation by gate" subtitle={`${v.name} · ₹L unlocked at each gate`}>
+            <div className="h-[200px]">
+              <ResponsiveContainer>
+                <BarChart data={chartData} margin={{ top:10, right:10, left:0, bottom:0 }}>
+                  <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false}/>
+                  <XAxis dataKey="g" tickLine={false} axisLine={{stroke:'rgba(255,255,255,0.12)'}}/>
+                  <YAxis tickLine={false} axisLine={false} unit=" L"/>
+                  <Tooltip contentStyle={{ background:'#0E0F14', border:'1px solid rgba(255,255,255,0.12)' }} formatter={(x)=>[`₹${x} L`,'Value']}/>
+                  <Bar dataKey="v" fill="#F9EE2F"/>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Panel>
+        </div>
+      </div>
+    </div>
+  );
+}
+window.TabGates = TabGates;
+
+</script>
+<script type="text/babel">
+// Tab 10 — Data Integrity
+function TabIntegrity() {
+  return (
+    <div className="p-6 space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <KPICard label="Data sources connected" value="14 / 28" sub="50% with live system feeds" tone="amber"
+          right={<Pill color="#F59E0B">Amber</Pill>}/>
+        <KPICard label="Validated · 30 days" value="12 / 28" sub="Signed off by business owner" tone="amber"
+          right={<Pill color="#F59E0B">Amber</Pill>}/>
+        <KPICard label="Self-reported KPIs" value="8" sub="Survey / manual input — risk" tone="amber"
+          right={<Pill color="#F59E0B">Risk</Pill>}/>
+        <KPICard label="Disputed values" value="2" sub="Open between DIT & business" tone="red"
+          right={<Pill color="#EF4444">Red</Pill>}/>
+      </div>
+
+      <Panel title="Per-KPI data quality matrix" subtitle="Source · feed type · freshness · validation">
+        <div className="overflow-x-auto scroll-thin">
+          <div className="min-w-[1000px]">
+            <div className="grid grid-cols-[2fr_1.3fr_1fr_1fr_1.2fr_90px_1.5fr] px-3 py-2.5 hair-b mono text-[10px] uppercase tracking-wider text-silver">
+              <div>KPI</div><div>Source system</div><div>Feed type</div><div>Last updated</div><div>Validated by</div><div>Conf.</div><div>Issue flag</div>
+            </div>
+            {DQ_ROWS.map((r,i)=>{
+              const [name, src, feed, upd, by, conf, issue] = r;
+              const feedColor = feed==='Live API'?'#22C55E':feed==='Manual'?'#F59E0B':feed==='Survey'?'#EF4444':'#A78BFA';
+              return (
+                <div key={i} className="grid grid-cols-[2fr_1.3fr_1fr_1fr_1.2fr_90px_1.5fr] items-center px-3 py-2.5 hover:bg-bg2 border-b border-soft last:border-b-0 group relative">
+                  <span className="absolute left-0 top-0 bottom-0 w-[2px] bg-transparent group-hover:bg-acc"/>
+                  <div className="text-[12px] text-white/90">{name}</div>
+                  <div className="mono text-[11px] text-silver">{src}</div>
+                  <div><Pill color={feedColor}>{feed}</Pill></div>
+                  <div className="mono text-[11px] text-silver">{upd}</div>
+                  <div className="text-[12px] text-white/90">{by}</div>
+                  <div className="flex items-center gap-1.5">
+                    <ConfDot level={conf}/>
+                    <span className="mono text-[10px] text-silver">{conf}</span>
+                  </div>
+                  <div className="text-[11px] text-silver">
+                    {issue ? <span className="flex items-center gap-1.5"><AlertI size={11} stroke="#F59E0B"/>{issue}</span> : <span className="text-white/30">—</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Panel>
+
+      <div>
+        <SectionHeader num="// 03" title="Data integrity controls" desc="Operational safeguards that keep the measurement infrastructure trustworthy."/>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          {DQ_CONTROLS.map(c => (
+            <div key={c.n} className="bg-bg1 border border-soft p-5 relative">
+              <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-acc"/>
+              <div className="flex items-start gap-3 mb-3">
+                <div className="mono text-[26px] font-semibold text-acc leading-none">{String(c.n).padStart(2,'0')}</div>
+                <div>
+                  <div className="text-[14px] font-semibold text-white leading-tight">{c.title}</div>
+                </div>
+              </div>
+              <div className="mono text-[10px] uppercase tracking-widest text-silver mb-1">// What</div>
+              <div className="text-[12px] text-white/90 leading-relaxed mb-3" style={{textWrap:'pretty'}}>{c.what}</div>
+              <div className="mono text-[10px] uppercase tracking-widest text-[#EF4444] mb-1">// Current gap</div>
+              <div className="text-[12px] text-white/90 leading-relaxed mb-3" style={{textWrap:'pretty'}}>{c.gap}</div>
+              <div className="mono text-[10px] uppercase tracking-widest text-[#22C55E] mb-1">// Action</div>
+              <div className="text-[12px] text-white/90 leading-relaxed" style={{textWrap:'pretty'}}>{c.action}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+window.TabIntegrity = TabIntegrity;
+
+</script>
+<script type="text/babel">
+// Root App — shell + tab routing
+
+const TABS = [
+  { id:0,  label:'Overview',      comp: () => <TabOverview/> },
+  { id:1,  label:'Verticals',     comp: () => <TabVerticals/> },
+  { id:2,  label:'Theme Map',     comp: () => <TabThemes/> },
+  { id:3,  label:'KPI Tracker',   comp: () => <TabKPIs/> },
+  { id:4,  label:'Process View',  comp: () => <TabProcess/> },
+  { id:5,  label:'Value',         comp: () => <TabValue/> },
+  { id:6,  label:'Maturity',      comp: () => <TabMaturity/> },
+  { id:7,  label:'Decisions',     comp: () => <TabDecisions/> },
+  { id:8,  label:'Impact',        comp: () => <TabImpact/>,   badge:'NEW' },
+  { id:9,  label:'Stage Gate',    comp: () => <TabGates/>,    badge:'NEW' },
+  { id:10, label:'Data Integrity',comp: () => <TabIntegrity/>,badge:'NEW' },
+];
+
+function App() {
+  const [tab, setTab] = useState(0);
+  const Cur = TABS[tab].comp;
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Top nav */}
+      <div className="h-[52px] flex items-center justify-between px-5 bg-bg0/95 backdrop-blur hair-b sticky top-0 z-30" data-screen-label="Shell">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 bg-acc flex items-center justify-center">
+              <span className="mono text-bg0 font-bold text-[12px] leading-none">DT</span>
+            </div>
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-semibold tracking-[0.06em] text-white text-[13px]">DIT VALUE DASHBOARD</span>
+              <span className="hidden md:inline mono text-[10px] text-silver tracking-wide">Digital Command Centre · FY25-26</span>
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <Chip tone="yellow">FY25-26</Chip>
+          <div className="flex items-center gap-2 px-2.5 py-1 border border-soft mono text-[10px] uppercase tracking-wide text-silver">
+            <span className="relative inline-flex w-2 h-2">
+              <span className="absolute inset-0 bg-[#22C55E] rounded-full"/>
+              <span className="absolute inset-0 bg-[#22C55E] rounded-full animate-ping opacity-60"/>
+            </span>
+            <span className="text-[#22C55E]">Live</span>
+            <span className="text-silver">· Apr 2026</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Tab bar */}
+      <div className="sticky top-[52px] z-20 bg-bg0/95 backdrop-blur hair-b overflow-x-auto scroll-thin">
+        <div className="flex items-stretch min-w-max">
+          {TABS.map(t => {
+            const active = tab === t.id;
+            return (
+              <button key={t.id} onClick={()=>setTab(t.id)}
+                className={`relative px-4 py-3 text-left flex items-center gap-2 transition border-r border-soft ${active?'bg-bg1':'hover:bg-bg1/60'}`}
+                data-screen-label={`${String(t.id).padStart(2,'0')} ${t.label}`}>
+                <span className="mono text-[10px] text-silver w-6">{String(t.id).padStart(2,'0')}</span>
+                <span className={`text-[12px] tracking-wide whitespace-nowrap ${active?'text-white':'text-silver'}`}>{t.label}</span>
+                {t.badge && <span className="mono text-[9px] bg-acc text-bg0 px-1 py-[1px] tracking-wider">{t.badge}</span>}
+                {active && <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-acc"/>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 overflow-x-hidden">
+        <Cur/>
+      </div>
+
+      {/* Footer strip */}
+      <div className="hair-t px-5 py-2 bg-bg0 flex items-center justify-between mono text-[10px] text-silver uppercase tracking-wider">
+        <span>DIT PMO · auto-refreshed hourly from source systems where live</span>
+        <span>v2.4 · build 2026.04.12</span>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+
+</script>
+</body>
+</html>
